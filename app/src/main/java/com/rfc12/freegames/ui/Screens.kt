@@ -96,6 +96,7 @@ import com.rfc12.freegames.claim.ClaimEngine
 import com.rfc12.freegames.data.Browsers
 import com.rfc12.freegames.data.Repo
 import com.rfc12.freegames.data.UpdateResult
+import com.rfc12.freegames.data.isAdult
 import com.rfc12.freegames.model.Account
 import com.rfc12.freegames.model.ClaimStatus
 import com.rfc12.freegames.model.FreeGame
@@ -385,7 +386,7 @@ fun ClaimScreen(nav: NavController, vm: AppViewModel, key: String?) {
         waitingUser = false
         vm.repo.record(a, g, ClaimStatus.CLAIMING)
         // Interactive: if the store shows a real challenge, wait for the user and continue automatically.
-        val out = engine.claim(w, g, reload = resumeTick == 0, interactive = true, adult = vm.repo.current().settings.adultConfirmed) { token = it }
+        val out = engine.claim(w, g, reload = resumeTick == 0, interactive = true, adult = vm.repo.current().settings.isAdult(), birthDate = vm.repo.current().settings.birthDate) { token = it }
         vm.repo.record(a, g, out.status, out.detail)
         if (out.status == ClaimStatus.NEEDS_USER || out.status == ClaimStatus.NEEDS_LOGIN) { waitingUser = true; return@LaunchedEffect }
         results += Triple(a, g, out.status)
@@ -523,7 +524,19 @@ fun SettingsScreen(vm: AppViewModel) {
         Group(stringResource(R.string.stores)) {
             Store.entries.forEach { store -> Toggle(store.label(), store in st.enabledStores) { vm.storeEnabled(store, it) } }
             Toggle(stringResource(R.string.include_dlc), st.includeDlc) { v -> vm.settings { it.copy(includeDlc = v) } }
-            Toggle(stringResource(R.string.adult_confirm), st.adultConfirmed, stringResource(R.string.adult_confirm_sub)) { v -> vm.settings { it.copy(adultConfirmed = v) } }
+            // Date of birth: answers the stores' age checks with the user's real date (like browser autofill).
+            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp)) {
+                Column(Modifier.weight(1f)) {
+                    Text(stringResource(R.string.birth_date))
+                    Text(st.birthDate.ifBlank { stringResource(R.string.birth_date_unset) }, style = MaterialTheme.typography.bodySmall, color = if (st.birthDate.isBlank()) Palette.Warn else Palette.Accent)
+                    Text(stringResource(R.string.birth_date_sub), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                OutlinedButton({
+                    val init = runCatching { java.time.LocalDate.parse(st.birthDate) }.getOrDefault(java.time.LocalDate.now().minusYears(25))
+                    android.app.DatePickerDialog(context, { _, y, m, d -> vm.settings { it.copy(birthDate = "%04d-%02d-%02d".format(y, m + 1, d)) } }, init.year, init.monthValue - 1, init.dayOfMonth)
+                        .apply { datePicker.maxDate = System.currentTimeMillis() }.show()
+                }) { Text(stringResource(if (st.birthDate.isBlank()) R.string.set else R.string.change)) }
+            }
         }
         Group(stringResource(R.string.background)) {
             Toggle(stringResource(R.string.auto_check), st.autoCheck, stringResource(R.string.auto_check_sub)) { v -> vm.settings { it.copy(autoCheck = v) } }

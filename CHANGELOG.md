@@ -1,5 +1,10 @@
 # Changelog
 
+## v0.4.0 — 2026-12-13
+- **Epic reclama solo de verdad**: el script se rehízo comprobándolo en la página real. Encuentra «Obtener» por su texto (Epic quitó el identificador que se usaba), detecta la sesión con el indicador oficial de Epic y maneja contrato de licencia, «Sí, comprar ahora», avisos de dispositivo y «Realizar pedido».
+- **Verificación de edad automática**: guarda una vez tu fecha de nacimiento en Ajustes y la app responde sola las verificaciones de edad de Epic (como el autocompletar del navegador). Se guarda solo en el teléfono.
+- PIN parental y región no disponible se detectan y se informan.
+
 ## v0.3.2 — 2026-12-13
 - Epic: cierra el aviso de cookies (solo esenciales), continúa avisos de contenido +16/+18 si confirmas en Ajustes que eres mayor de edad, y reintenta por la página de pago si la ventana de pago queda vacía.
 - Botón «Copiar diagnóstico» en la pantalla de reclamo para reportar atascos.

@@ -3,6 +3,7 @@ package com.rfc12.freegames
 import com.rfc12.freegames.claim.ClaimEngine
 import com.rfc12.freegames.data.Repo
 import com.rfc12.freegames.data.Settings
+import com.rfc12.freegames.data.isAdult
 import com.rfc12.freegames.data.State
 import com.rfc12.freegames.data.UpdateChecker
 import com.rfc12.freegames.model.Account
@@ -122,6 +123,15 @@ class ClaimLogicTest {
     @Test fun waitsForUserOnlyWhenInteractive() {
         assertEquals(ClaimStatus.NEEDS_USER, ClaimEngine.interpret(listOf("CLICKED", "CAPTCHA"), false).status)
         assertEquals(ClaimStatus.CLAIMED, ClaimEngine.interpret(listOf("CLICKED", "CAPTCHA", "WAIT", "DONE"), false).status)
+    }
+
+    @Test fun adultFromBirthDate() {
+        val today = java.time.LocalDate.of(2026, 12, 13)
+        assertTrue(Settings(birthDate = "1999-05-01").isAdult(today))
+        assertFalse(Settings(birthDate = "2010-01-01").isAdult(today))
+        assertTrue(Settings(birthDate = "2008-12-13").isAdult(today))
+        assertFalse(Settings(birthDate = "2008-12-14").isAdult(today))
+        assertFalse(Settings().isAdult(today))
     }
 
     @Test fun versionCompare() {

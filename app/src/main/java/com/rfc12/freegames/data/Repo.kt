@@ -34,11 +34,17 @@ data class Settings(
     val includeDlc: Boolean = true,
     /** User confirmed being an adult: content-rating notices are continued automatically. */
     val adultConfirmed: Boolean = false,
+    /** User's own date of birth (yyyy-mm-dd), stored only on this device; used to answer store age checks. */
+    val birthDate: String = "",
     val browserPackage: String? = null,
     val country: String = Locale.getDefault().country.ifBlank { "US" },
     val checkUpdates: Boolean = true,
     val skippedVersion: String = "",
 )
+
+/** Adult when a saved birth date is 18+ years ago (or the user confirmed it explicitly). */
+fun Settings.isAdult(today: java.time.LocalDate = java.time.LocalDate.now()): Boolean =
+    adultConfirmed || runCatching { java.time.Period.between(java.time.LocalDate.parse(birthDate), today).years >= 18 }.getOrDefault(false)
 
 @Serializable
 data class State(

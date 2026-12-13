@@ -130,6 +130,10 @@
     <string name="diag_copy">Copiar diagnóstico</string>
     <string name="diag_copied">Diagnóstico copiado: cole no chat de suporte.</string>
     <string name="tk_fallback">tentando de novo pela página de pagamento</string>
+    <string name="birth_date">Sua data de nascimento</string>
+    <string name="birth_date_unset">Não definida: lojas que pedirem sua idade vão perguntar a você.</string>
+    <string name="birth_date_sub">Usada só para responder às verificações de idade das lojas (como o preenchimento automático do navegador). Fica só neste celular.</string>
+    <string name="set">Definir</string>
     <plurals name="new_free_games">
         <item quantity="one">%1$d novo jogo grátis</item>
         <item quantity="other">%1$d novos jogos grátis</item>

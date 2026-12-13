@@ -64,39 +64,75 @@ class ClaimEngine(private val context: Context) {
 (function(){
  if(location.href.indexOf('/id/login')>=0) return 'LOGIN';
  var T=document.body?document.body.innerText:'';
- function btns(d){return [].slice.call(d.querySelectorAll('button,a[role="button"]')).filter(function(x){return !x.disabled && x.offsetParent!==null});}
+ function vis(x){return x && (x.offsetParent!==null || getComputedStyle(x).position=='fixed');}
+ function btns(d){return [].slice.call(d.querySelectorAll('button,a[role="button"]')).filter(function(x){return !x.disabled && x.getAttribute('aria-disabled')!='true' && vis(x)});}
  function find(d,re){return btns(d).find(function(x){return re.test((x.innerText||'').trim())});}
- var PLACE=/^(place order|realizar pedido|hacer pedido|finalizar pedido|fazer pedido|passer la commande|注文する)$/i;
- var AGREE=/^(i agree|acepto|aceptar|estoy de acuerdo|concordo|j'accepte|同意する)$/i;
- var THANKS=/thanks for your order|thank you for buying|gracias por tu (pedido|compra)|obrigado pel[oa] (seu pedido|compra)|merci pour (votre|ta) commande|ご注文ありがとう/i;
- // Checkout frame (same origin) or top-level purchase page.
+ function clk(x){x.dispatchEvent(new MouseEvent('mousedown',{bubbles:true}));x.dispatchEvent(new MouseEvent('mouseup',{bubbles:true}));x.click();}
+ var THANKS=/thanks for your order|gracias por tu (pedido|compra)|obrigado pel[oa] (seu pedido|compra)|merci pour (votre|ta) commande|ご注文ありがとう/i;
+ if(THANKS.test(T)) return 'DONE';
+ // 1) Checkout frame (same origin) or purchase page as top document.
  var fr=document.querySelector('#webPurchaseContainer iframe'), d=null;
  try{ d=fr?(fr.contentDocument||fr.contentWindow.document):(location.pathname.indexOf('/purchase')>=0?document:null);}catch(e){d=null;}
- if(d && d.body){
+ if(d && d.body && (d.body.innerText||'').trim().length>0){
    var t=d.body.innerText||'';
    if(THANKS.test(t)) return 'DONE';
-   if(/already own|ya (lo )?tienes|já possui|possédez déjà|所有/i.test(t)) return 'OWNED';
-   var a=find(d,AGREE); if(a){a.click();return 'CLICKED';}
-   var b=find(d,PLACE); if(b){b.click();return 'CLICKED';}
-   if(visibleChallenge(d)||visibleChallenge(document)) return 'CAPTCHA';
+   if(/unavailable in your region|no disponible en tu región|indisponível na sua região|indisponible dans votre région/i.test(t)) return 'REGION';
+   if(d.querySelector('.payment-pin-code')) return 'PIN';
+   var cap=d.querySelector('#h_captcha_challenge_checkout_free_prod iframe');
+   if((cap && vis(cap) && cap.getBoundingClientRect().height>100) || visibleChallenge(d)) return 'CAPTCHA';
+   var acc=find(d,/^(i accept|i agree|acepto|aceptar|estoy de acuerdo|aceito|concordo|j'accepte|同意する)$/i); if(acc){clk(acc);return 'CLICKED';}
+   var po=btns(d).find(function(x){return /place order|realizar pedido|hacer pedido|finalizar pedido|fazer pedido|passer la commande|注文する/i.test(x.innerText) && !x.querySelector('.payment-loading--loading')});
+   if(po){ if(window.__fgcPO && Date.now()-window.__fgcPO<8000) return 'WAIT'; window.__fgcPO=Date.now(); clk(po); return 'CLICKED'; }
    return 'WAIT';
  }
- if(THANKS.test(T)) return 'DONE';
- var ag=find(document,AGREE); if(ag){ag.click();return 'CLICKED';}
- // Cookie banner: keep only essential cookies.
- var ck=find(document,/^(reject (all|optional).*|rechazar.*|recusar.*|refuser.*|tout refuser|拒否.*|only (essential|necessary).*|solo (esenciales|necesarias).*)$/i);
- if(ck && /cookie/i.test(T)){ck.click();return 'CLICKED';}
- // Content-rating notice ("may not be suitable…"): continue only if the user confirmed being an adult.
- var dlg=[].slice.call(document.querySelectorAll('[role="dialog"],[aria-modal="true"]')).find(function(x){return x.offsetParent!==null||getComputedStyle(x).position=='fixed'});
- if(dlg && /mature|madur|adult|edad|age|idade|âge|年齢|content|contenido|conteúdo|contenu/i.test(dlg.innerText||'')){
-   var go=find(dlg,/^(continue|continuar|continuer|prosseguir|続行|続ける|sí|yes|oui|sim)$/i);
-   if(go){ if(ADULT){go.click();return 'CLICKED';} return 'AGE'; }
+ // 2) End User License Agreement (first time only).
+ var agree=document.querySelector('input#agree');
+ if(agree && vis(agree)){ if(!agree.checked) clk(agree); var ac=find(document,/^(accept|aceptar|aceitar|accepter|同意する)$/i); if(ac){clk(ac);} return 'CLICKED'; }
+ // 3) Dialogs: date of birth, mature-content notice, edition warning, device notice.
+ var dlg=[].slice.call(document.querySelectorAll('[role="dialog"],[aria-modal="true"]')).find(vis);
+ if(dlg){
+   var cbs=[].slice.call(dlg.querySelectorAll('[role="combobox"]'));
+   if(cbs.length>=3){
+     if(!DOB) return 'AGE';
+     var parts=DOB.split('-'); // yyyy-mm-dd
+     for(var i=0;i<cbs.length;i++){
+       var cb=cbs[i], ph=cb.querySelector('[data-placeholder="true"]');
+       if(!ph) continue; // already filled
+       var p=(ph.innerText||'').trim().toUpperCase();
+       var want = /^D|^J|^日/.test(p) ? parts[2] : (/^M|^月/.test(p) ? parts[1] : parts[0]);
+       var opts=[].slice.call(document.querySelectorAll('[role="option"]'));
+       if(cb.getAttribute('aria-expanded')=='true' && opts.length){
+         var o=opts.find(function(x){var v=(x.innerText||'').trim();return v==want||v==String(parseInt(want,10))||v.padStart(2,'0')==want;});
+         if(!o && /^M/.test(p)) o=opts[parseInt(parts[1],10)-1];
+         if(o){clk(o);return 'CLICKED';}
+         return 'AGE';
+       }
+       clk(cb); return 'CLICKED';
+     }
+     var cont=find(dlg,/^(continue|continuar|continuer|prosseguir|続行|続ける)$/i);
+     if(cont){clk(cont);return 'CLICKED';}
+     return 'WAIT';
+   }
+   var dt=dlg.innerText||'';
+   var yes=find(dlg,/^(yes, buy now|sí, comprar ahora|sim, comprar agora|oui, acheter maintenant)$/i); if(yes){clk(yes);return 'CLICKED';}
+   var go=find(dlg,/^(continue|continuar|continuer|prosseguir|続行|続ける)$/i);
+   if(go){
+     if(/mature|madur|adult|\b1[68]\b|edad|idade|âge|年齢/i.test(dt) && !ADULT) return 'AGE';
+     clk(go); return 'CLICKED';
+   }
  }
- var cta=document.querySelector('[data-testid="purchase-cta-button"]');
- if(cta){
-   var c=(cta.innerText||'').trim();
-   if(/in library|en la biblioteca|na biblioteca|dans la bibliothèque|ライブラリ|owned|en propiedad|adquirido/i.test(c)) return 'OWNED';
-   if(!cta.disabled && /^(get|obtener|conseguir|obter|obtenir|入手|free|gratis)$/i.test(c)){cta.click();return 'CLICKED';}
+ // 4) Cookie banner: keep only essential cookies.
+ var ck=find(document,/^(reject (all|optional).*|rechazar.*|recusar.*|refuser.*|tout refuser|拒否.*|only (essential|necessary).*|solo (esenciales|necesarias).*)$/i);
+ if(ck && /cookie/i.test(T)){clk(ck);return 'CLICKED';}
+ // 5) Product page: owned / signed out / Get.
+ var all=btns(document);
+ if(all.some(function(x){return /^(in library|en la biblioteca|na biblioteca|dans la bibliothèque|ライブラリにあり.*|owned|en propiedad)$/i.test((x.innerText||'').trim())})) return 'OWNED';
+ var nav=document.querySelector('egs-navigation');
+ var get=all.find(function(x){return /^(get|obtener|conseguir|obter|obtenir|入手する|入手)$/i.test((x.innerText||'').trim())}) || document.querySelector('button[data-testid="purchase-cta-button"]');
+ if(get){
+   if(nav && nav.getAttribute('isloggedin')!=='true') return 'LOGIN';
+   if(window.__fgcGet && Date.now()-window.__fgcGet<15000) return 'WAIT';
+   window.__fgcGet=Date.now(); clk(get); return 'CLICKED';
  }
  if(visibleChallenge(document)) return 'CAPTCHA';
  return 'WAIT';
@@ -148,6 +184,7 @@ function visibleChallenge(doc){
 
         val NAME_SCRIPT = """
 (function(){
+ var n=document.querySelector('egs-navigation'); if(n&&n.getAttribute('isloggedin')=='true'&&n.getAttribute('displayname')) return n.getAttribute('displayname');
  var s=document.querySelector('#account_pulldown'); if(s) return s.innerText.trim();
  var g=document.querySelector('[hook-test="menuUsername"],.menu-username,.menu-header__username'); if(g) return g.innerText.trim();
  var e=document.querySelector('[data-testid="display-name"],#displayName,input[name="displayName"]'); if(e) return (e.value||e.innerText||'').trim();
@@ -160,8 +197,8 @@ function visibleChallenge(doc){
         /** Epic: product page (checkout opens inside it). Others: the claim URL. */
         fun startUrl(g: FreeGame): String = if (g.store == Store.EPIC && "/p/" in g.pageUrl) g.pageUrl else g.claimUrl
 
-        fun scriptFor(store: Store, adult: Boolean = false) = when (store) {
-            Store.EPIC -> EPIC_SCRIPT.replaceFirst("(function(){", "(function(){var ADULT=$adult;" + VISIBLE_CHALLENGE)
+        fun scriptFor(store: Store, adult: Boolean = false, birthDate: String = "") = when (store) {
+            Store.EPIC -> EPIC_SCRIPT.replaceFirst("(function(){", "(function(){var ADULT=$adult;var DOB='${birthDate.filter { it.isDigit() || it == '-' }}';" + VISIBLE_CHALLENGE)
             Store.STEAM -> STEAM_SCRIPT
             Store.GOG -> GOG_SCRIPT
         }
@@ -185,6 +222,7 @@ function visibleChallenge(doc){
                 last == "LOGIN" -> Outcome(ClaimStatus.NEEDS_LOGIN)
                 last == "CAPTCHA" -> Outcome(ClaimStatus.NEEDS_USER, "captcha")
                 last == "AGE" -> Outcome(ClaimStatus.NEEDS_USER, "age")
+                last == "PIN" -> Outcome(ClaimStatus.NEEDS_USER, "pin")
                 last == "NONE" -> Outcome(ClaimStatus.FAILED, "no_giveaway")
                 timedOut && "CLICKED" in tokens -> Outcome(ClaimStatus.NEEDS_USER, "unconfirmed")
                 else -> Outcome(ClaimStatus.FAILED, "timeout")
@@ -217,13 +255,13 @@ function visibleChallenge(doc){
      * [interactive]: the page is on screen, so when a visible challenge or sign-in appears the
      * engine keeps waiting (up to [userWaitMs]) for the user to complete it, then continues alone.
      */
-    suspend fun claim(web: WebView, game: FreeGame, timeoutMs: Long = 75_000, reload: Boolean = true, interactive: Boolean = false, userWaitMs: Long = 240_000, adult: Boolean = false, onProgress: (String) -> Unit = {}): Outcome {
+    suspend fun claim(web: WebView, game: FreeGame, timeoutMs: Long = 75_000, reload: Boolean = true, interactive: Boolean = false, userWaitMs: Long = 240_000, adult: Boolean = false, birthDate: String = "", onProgress: (String) -> Unit = {}): Outcome {
         if (reload) {
             withContext(Dispatchers.Main) { web.settings.userAgentString = if (game.store == Store.EPIC) DESKTOP_UA else null }
             load(web, startUrl(game)) // heavy pages may keep loading; polling decides the outcome
         }
         val tokens = mutableListOf<String>()
-        val script = scriptFor(game.store, adult)
+        val script = scriptFor(game.store, adult, birthDate)
         var lastActive = System.currentTimeMillis(); var usedFallback = false
         val start = System.currentTimeMillis()
         var clicks = 0
@@ -233,7 +271,8 @@ function visibleChallenge(doc){
             val tok = eval(web, script).ifBlank { "WAIT" }
             tokens += tok; onProgress(tok)
             when (tok) {
-                "CAPTCHA", "LOGIN", "AGE" -> if (interactive) { deadline = maxOf(deadline, System.currentTimeMillis() + userWaitMs); continue } else return interpret(tokens, false)
+                "REGION" -> return Outcome(ClaimStatus.FAILED, "region")
+                "CAPTCHA", "LOGIN", "AGE", "PIN" -> if (interactive) { deadline = maxOf(deadline, System.currentTimeMillis() + userWaitMs); continue } else return interpret(tokens, false)
                 "DONE", "OWNED", "NONE" -> return interpret(tokens, false)
                 "CLICKED" -> { clicks++; lastActive = System.currentTimeMillis(); if (clicks > 12) break }
                 "WAIT" -> if (game.store == Store.EPIC && !usedFallback && System.currentTimeMillis() - lastActive > 25_000 && startUrl(game) != game.claimUrl) {

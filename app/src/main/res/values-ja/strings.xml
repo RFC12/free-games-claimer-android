@@ -130,6 +130,10 @@
     <string name="diag_copy">診断をコピー</string>
     <string name="diag_copied">診断をコピーしました。サポートに貼り付けてください。</string>
     <string name="tk_fallback">支払いページで再試行中</string>
+    <string name="birth_date">生年月日</string>
+    <string name="birth_date_unset">未設定：年齢確認があるストアでは入力を求められます。</string>
+    <string name="birth_date_sub">ストアの年齢確認への回答にのみ使用（ブラウザの自動入力と同様）。この端末にのみ保存されます。</string>
+    <string name="set">設定</string>
     <plurals name="new_free_games">
         <item quantity="other">新しい無料ゲーム%1$d件</item>
     </plurals>

@@ -131,6 +131,10 @@
     <string name="diag_copy">Copy diagnostics</string>
     <string name="diag_copied">Diagnostics copied: paste it in the support chat.</string>
     <string name="tk_fallback">retrying via the checkout page</string>
+    <string name="birth_date">Your date of birth</string>
+    <string name="birth_date_unset">Not set: stores that ask your age will ask you.</string>
+    <string name="birth_date_sub">Only used to answer the stores\' age checks (like browser autofill). Stored only on this phone.</string>
+    <string name="set">Set</string>
     <plurals name="new_free_games">
         <item quantity="one">%1$d new free game</item>
         <item quantity="other">%1$d new free games</item>

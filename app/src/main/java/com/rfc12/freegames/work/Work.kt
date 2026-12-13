@@ -27,6 +27,7 @@ import com.rfc12.freegames.R
 import com.rfc12.freegames.claim.ClaimEngine
 import com.rfc12.freegames.data.Repo
 import com.rfc12.freegames.data.Settings
+import com.rfc12.freegames.data.isAdult
 import com.rfc12.freegames.model.ClaimStatus
 import com.rfc12.freegames.model.GameKind
 import com.rfc12.freegames.sources.Sources
@@ -131,7 +132,7 @@ class CheckWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx,
             try {
                 for (g in games) {
                     repo.record(account, g, ClaimStatus.CLAIMING)
-                    val out = engine.claim(web, g, adult = s.settings.adultConfirmed)
+                    val out = engine.claim(web, g, adult = s.settings.isAdult(), birthDate = s.settings.birthDate)
                     repo.record(account, g, out.status, out.detail)
                     val label = "${g.title} (${account.title()})"
                     when (out.status) {
