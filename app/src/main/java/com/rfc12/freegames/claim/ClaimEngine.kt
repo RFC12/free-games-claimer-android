@@ -160,16 +160,6 @@ function visibleChallenge(doc){
  }
  return false;
 }"""
-function visibleChallenge(doc){
- var fs=[].slice.call((doc||document).querySelectorAll('iframe'));
- for(var i=0;i<fs.length;i++){
-  var f=fs[i], s=((f.src||'')+' '+(f.title||'')).toLowerCase();
-  if(s.indexOf('captcha')<0) continue;
-  var r=f.getBoundingClientRect(), cs=getComputedStyle(f);
-  if(r.width>=150 && r.height>=150 && cs.visibility!='hidden' && cs.display!='none' && parseFloat(cs.opacity||'1')>0.1) return true;
- }
- return false;
-}"""
 
         val STEAM_SCRIPT = """
 (function(){
