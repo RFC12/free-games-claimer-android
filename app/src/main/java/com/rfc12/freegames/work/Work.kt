@@ -117,27 +117,31 @@ class CheckWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx,
 
     private suspend fun autoClaim(repo: Repo) {
         val s = repo.current()
-        val targets = Repo.pending(s).filter { s.accounts[it.store]?.connected == true }
+        val targets = Repo.pending(s, onlyAuto = true)
         if (targets.isEmpty()) return
         runCatching {
             if (Build.VERSION.SDK_INT >= 29) setForeground(ForegroundInfo(20, Notify.progress(applicationContext), ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC))
             else setForeground(ForegroundInfo(20, Notify.progress(applicationContext)))
         }
         val engine = ClaimEngine(applicationContext)
-        val web = withContext(Dispatchers.Main) { engine.newWebView() }
         val claimed = mutableListOf<String>(); val needUser = mutableListOf<String>()
-        try {
-            for (g in targets) {
-                repo.record(g, ClaimStatus.CLAIMING)
-                val out = engine.claim(web, g)
-                repo.record(g, out.status, out.detail)
-                when (out.status) {
-                    ClaimStatus.CLAIMED -> claimed += g.title
-                    ClaimStatus.NEEDS_USER, ClaimStatus.NEEDS_LOGIN, ClaimStatus.FAILED -> needUser += g.title
-                    else -> Unit
+        // One WebView per account: each uses that account's isolated profile.
+        for ((account, games) in targets.groupBy({ it.first }, { it.second })) {
+            val web = withContext(Dispatchers.Main) { engine.newWebView(account.profile) }
+            try {
+                for (g in games) {
+                    repo.record(account, g, ClaimStatus.CLAIMING)
+                    val out = engine.claim(web, g)
+                    repo.record(account, g, out.status, out.detail)
+                    val label = "${g.title} (${account.title()})"
+                    when (out.status) {
+                        ClaimStatus.CLAIMED -> claimed += label
+                        ClaimStatus.NEEDS_USER, ClaimStatus.NEEDS_LOGIN, ClaimStatus.FAILED -> needUser += label
+                        else -> Unit
+                    }
                 }
-            }
-        } finally { withContext(Dispatchers.Main) { web.destroy() } }
+            } finally { withContext(Dispatchers.Main) { web.destroy() } }
+        }
         val c = applicationContext
         if (claimed.isNotEmpty()) Notify.post(c, 11, c.getString(R.string.notif_claimed), claimed.joinToString(" · "), false)
         if (needUser.isNotEmpty()) Notify.post(c, 12, c.getString(R.string.notif_need_user), needUser.joinToString(" · "), true)

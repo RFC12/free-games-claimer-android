@@ -7,6 +7,9 @@ import android.webkit.CookieManager
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import com.rfc12.freegames.model.Account
+import androidx.webkit.ProfileStore
+import androidx.webkit.WebViewCompat
+import androidx.webkit.WebViewFeature
 import com.rfc12.freegames.model.ClaimStatus
 import com.rfc12.freegames.model.FreeGame
 import com.rfc12.freegames.model.Store
@@ -25,18 +28,30 @@ class ClaimEngine(private val context: Context) {
 
     data class Outcome(val status: ClaimStatus, val detail: String = "")
 
-    @SuppressLint("SetJavaScriptEnabled")
-    fun newWebView(): WebView = WebView(context).apply { configure(this) }
+    /** Creates a WebView bound to the account's own profile (isolated cookies). */
+    fun newWebView(profile: String): WebView = WebView(context).apply { configure(this, profile) }
 
     companion object {
+        /** Isolated profiles per account need WebView MULTI_PROFILE (WebView 123+). */
+        fun multiAccountSupported(): Boolean = WebViewFeature.isFeatureSupported(WebViewFeature.MULTI_PROFILE)
+
+        fun cookies(profile: String): CookieManager =
+            if (profile != Account.DEFAULT_PROFILE && multiAccountSupported()) ProfileStore.getInstance().getOrCreateProfile(profile).cookieManager
+            else CookieManager.getInstance()
+
         @SuppressLint("SetJavaScriptEnabled")
-        fun configure(w: WebView) {
+        fun configure(w: WebView, profile: String = Account.DEFAULT_PROFILE) {
+            // Must be set before the first navigation.
+            if (profile != Account.DEFAULT_PROFILE && multiAccountSupported()) {
+                ProfileStore.getInstance().getOrCreateProfile(profile)
+                WebViewCompat.setProfile(w, profile)
+            }
             w.settings.javaScriptEnabled = true
             w.settings.domStorageEnabled = true
             w.settings.loadWithOverviewMode = true
             w.settings.useWideViewPort = true
-            CookieManager.getInstance().setAcceptCookie(true)
-            CookieManager.getInstance().setAcceptThirdPartyCookies(w, true)
+            cookies(profile).setAcceptCookie(true)
+            cookies(profile).setAcceptThirdPartyCookies(w, true)
         }
 
         // Each script returns one token: LOGIN, CAPTCHA, AGE, OWNED, DONE, CLICKED, NONE, WAIT.
@@ -44,7 +59,6 @@ class ClaimEngine(private val context: Context) {
 (function(){
  var t=document.body?document.body.innerText:'';
  if(location.href.indexOf('/id/login')>=0) return 'LOGIN';
- if(document.querySelector('iframe[src*="hcaptcha"],iframe[src*="captcha"],iframe[title*="captcha" i],[id*="captcha" i]')) return 'CAPTCHA';
  if(/thanks for your order|gracias por tu pedido|obrigado pelo seu pedido|merci pour votre commande|ご注文ありがとう/i.test(t)) return 'DONE';
  if(/already own|ya (lo )?tienes|ya posees|você já possui|vous possédez déjà|所有済み|in library|en la biblioteca/i.test(t)) return 'OWNED';
  var bs=[].slice.call(document.querySelectorAll('button'));
@@ -52,8 +66,25 @@ class ClaimEngine(private val context: Context) {
  if(b){b.click();return 'CLICKED';}
  var a=bs.find(function(x){return !x.disabled && /^(i agree|acepto|aceptar|concordo|j'accepte|同意する)$/i.test(x.innerText.trim())});
  if(a){a.click();return 'CLICKED';}
+ if(visibleChallenge()) return 'CAPTCHA';
  return 'WAIT';
 })()""".trimIndent()
+
+        /**
+         * True only when a captcha CHALLENGE is visible on screen. Stores load an invisible
+         * captcha on every checkout that usually passes on its own; that must not stop the flow.
+         */
+        private val VISIBLE_CHALLENGE = """
+function visibleChallenge(){
+ var fs=[].slice.call(document.querySelectorAll('iframe'));
+ for(var i=0;i<fs.length;i++){
+  var f=fs[i], s=((f.src||'')+' '+(f.title||'')).toLowerCase();
+  if(s.indexOf('captcha')<0) continue;
+  var r=f.getBoundingClientRect(), cs=getComputedStyle(f);
+  if(r.width>=150 && r.height>=150 && cs.visibility!='hidden' && cs.display!='none' && parseFloat(cs.opacity||'1')>0.1) return true;
+ }
+ return false;
+}"""
 
         val STEAM_SCRIPT = """
 (function(){
@@ -91,7 +122,11 @@ class ClaimEngine(private val context: Context) {
  return '';
 })()""".trimIndent()
 
-        fun scriptFor(store: Store) = when (store) { Store.EPIC -> EPIC_SCRIPT; Store.STEAM -> STEAM_SCRIPT; Store.GOG -> GOG_SCRIPT }
+        fun scriptFor(store: Store) = when (store) {
+            Store.EPIC -> EPIC_SCRIPT.replaceFirst("(function(){", "(function(){" + VISIBLE_CHALLENGE)
+            Store.STEAM -> STEAM_SCRIPT
+            Store.GOG -> GOG_SCRIPT
+        }
 
         /** Maps a sequence of script tokens to a final status. Pure, unit tested. */
         fun interpret(tokens: List<String>, timedOut: Boolean): Outcome {
@@ -130,18 +165,24 @@ class ClaimEngine(private val context: Context) {
      * Claims one game. [onProgress] receives the latest token for UI feedback.
      * When [interactive] the caller shows the WebView so the user can solve challenges.
      */
-    suspend fun claim(web: WebView, game: FreeGame, timeoutMs: Long = 75_000, reload: Boolean = true, onProgress: (String) -> Unit = {}): Outcome {
+    /**
+     * [interactive]: the page is on screen, so when a visible challenge or sign-in appears the
+     * engine keeps waiting (up to [userWaitMs]) for the user to complete it, then continues alone.
+     */
+    suspend fun claim(web: WebView, game: FreeGame, timeoutMs: Long = 75_000, reload: Boolean = true, interactive: Boolean = false, userWaitMs: Long = 240_000, onProgress: (String) -> Unit = {}): Outcome {
         if (reload) load(web, game.claimUrl) ?: return Outcome(ClaimStatus.FAILED, "load")
         val tokens = mutableListOf<String>()
         val script = scriptFor(game.store)
         val start = System.currentTimeMillis()
         var clicks = 0
-        while (System.currentTimeMillis() - start < timeoutMs) {
+        var deadline = start + timeoutMs
+        while (System.currentTimeMillis() < deadline) {
             delay(1800)
             val tok = eval(web, script).ifBlank { "WAIT" }
             tokens += tok; onProgress(tok)
             when (tok) {
-                "DONE", "OWNED", "LOGIN", "CAPTCHA", "AGE", "NONE" -> return interpret(tokens, false)
+                "CAPTCHA", "LOGIN", "AGE" -> if (interactive) { deadline = maxOf(deadline, System.currentTimeMillis() + userWaitMs); continue } else return interpret(tokens, false)
+                "DONE", "OWNED", "NONE" -> return interpret(tokens, false)
                 "CLICKED" -> { clicks++; if (clicks > 6) break }
             }
         }
@@ -149,18 +190,19 @@ class ClaimEngine(private val context: Context) {
     }
 
     /** Opens the store account page: a redirect to sign-in means there is no session. */
-    suspend fun checkAccount(web: WebView, store: Store): Account {
+    suspend fun checkAccount(web: WebView, account: Account): Account {
+        val store = account.store
         val finalUrl = load(web, store.accountUrl)
         delay(2500)
         val current = withContext(Dispatchers.Main) { web.url } ?: finalUrl ?: ""
         val connected = finalUrl != null && !store.isLoginUrl(current)
         val name = if (connected) eval(web, NAME_SCRIPT).replace("\\n", " ").take(40) else ""
-        return Account(store, connected, name, System.currentTimeMillis())
+        return account.copy(connected = connected, displayName = if (connected) name.ifBlank { account.displayName } else account.displayName, checkedAt = System.currentTimeMillis())
     }
 
-    /** Removes the cookies of one store only. */
-    fun signOut(store: Store) {
-        val cm = CookieManager.getInstance()
+    /** Removes the cookies of one store in one profile. */
+    fun signOut(store: Store, profile: String = Account.DEFAULT_PROFILE) {
+        val cm = cookies(profile)
         val domains = when (store) {
             Store.EPIC -> listOf("https://www.epicgames.com", "https://store.epicgames.com", "https://epicgames.com")
             Store.STEAM -> listOf("https://store.steampowered.com", "https://steamcommunity.com", "https://login.steampowered.com", "https://help.steampowered.com")

@@ -47,8 +47,17 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun setAccount(a: Account) = viewModelScope.launch { repo.setAccount(a) }
-    fun record(g: FreeGame, st: ClaimStatus, detail: String = "") = viewModelScope.launch { repo.record(g, st, detail) }
-    fun markOwned(g: FreeGame) = record(g, ClaimStatus.CLAIMED, "manual")
+    fun removeAccount(a: Account) = viewModelScope.launch {
+        com.rfc12.freegames.claim.ClaimEngine(getApplication()).signOut(a.store, a.profile)
+        repo.removeAccount(a.id)
+    }
+
+    /** New account with its own isolated browser profile (or the default one if unsupported). */
+    fun newAccount(store: Store): Account {
+        val id = store.name.lowercase() + "-" + java.util.UUID.randomUUID().toString().take(8)
+        val multi = com.rfc12.freegames.claim.ClaimEngine.multiAccountSupported()
+        return Account(store = store, id = id, profile = if (multi) "acc_$id" else Account.DEFAULT_PROFILE)
+    }
     fun clearHistory() = viewModelScope.launch { repo.update { it.copy(history = emptyList()) } }
 
     fun checkForUpdates(manual: Boolean) = viewModelScope.launch {

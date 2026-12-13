@@ -154,7 +154,7 @@ fun Section(title: String, action: (@Composable () -> Unit)? = null) {
 }
 
 // ------------------------------------------------------------------ root
-object R2 { const val HOME = "home"; const val HISTORY = "history"; const val SETTINGS = "settings"; const val CLAIM = "claim?key={key}"; const val LOGIN = "login/{store}" }
+object R2 { const val HOME = "home"; const val HISTORY = "history"; const val SETTINGS = "settings"; const val CLAIM = "claim?key={key}"; const val LOGIN = "login/{store}?id={id}" }
 
 @Composable
 fun AppRoot(openClaim: MutableState<Boolean>, vm: AppViewModel = viewModel()) {
@@ -183,7 +183,7 @@ fun AppRoot(openClaim: MutableState<Boolean>, vm: AppViewModel = viewModel()) {
             composable(R2.HISTORY) { HistoryScreen(vm) }
             composable(R2.SETTINGS) { SettingsScreen(vm) }
             composable(R2.CLAIM, arguments = listOf(androidx.navigation.navArgument("key") { type = androidx.navigation.NavType.StringType; nullable = true; defaultValue = null })) { ClaimScreen(nav, vm, it.arguments?.getString("key")) }
-            composable(R2.LOGIN) { LoginScreen(nav, vm, Store.valueOf(it.arguments?.getString("store") ?: "EPIC")) }
+            composable(R2.LOGIN, arguments = listOf(androidx.navigation.navArgument("id") { type = androidx.navigation.NavType.StringType; nullable = true; defaultValue = null })) { LoginScreen(nav, vm, Store.valueOf(it.arguments?.getString("store") ?: "EPIC"), it.arguments?.getString("id")) }
         }
     }
 }
@@ -198,6 +198,7 @@ fun Launcher(nav: NavController, vm: AppViewModel) {
     val current = s.games.filter { it.kind == GameKind.FREE_TO_KEEP && it.store in s.settings.enabledStores && (s.settings.includeDlc || !it.isDlc) }
     val upcoming = s.games.filter { it.kind == GameKind.UPCOMING && it.store in s.settings.enabledStores }
     val pending = Repo.pending(s)
+    val connectedStores = s.accountList.filter { it.connected }.map { it.store }.toSet()
 
     LazyColumn(Modifier.fillMaxSize().statusBarsPadding(), contentPadding = PaddingValues(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         item {
@@ -217,7 +218,13 @@ fun Launcher(nav: NavController, vm: AppViewModel) {
             if (s.lastErrors.isNotEmpty()) Text(stringResource(R.string.source_error, s.lastErrors.joinToString { it.label() }), style = MaterialTheme.typography.bodySmall, color = Palette.Warn)
         }
         item { Section(stringResource(R.string.accounts)) }
-        items(Store.entries.toList(), key = { "acc_" + it.name }) { st -> AccountCard(st, s.accounts[st], st in s.settings.enabledStores, onConnect = { nav.navigate("login/${st.name}") }, onVerify = { nav.navigate("login/${st.name}") }) }
+        if (!ClaimEngine.multiAccountSupported()) item { Text(stringResource(R.string.multi_unsupported), style = MaterialTheme.typography.bodySmall, color = Palette.Warn) }
+        items(Store.entries.toList(), key = { "acc_" + it.name }) { st ->
+            StoreAccounts(st, s.accountList.filter { it.store == st }, st in s.settings.enabledStores,
+                onAdd = { nav.navigate("login/${st.name}") },
+                onManage = { a -> nav.navigate("login/${st.name}?id=${a.id}") },
+                onAuto = { a, on -> vm.setAccount(a.copy(autoClaim = on)) })
+        }
         item {
             Section(stringResource(R.string.free_now)) {
                 if (pending.isNotEmpty()) Button({ nav.navigate("claim") }) { Text(stringResource(R.string.claim_all_n, pending.size)) }
@@ -232,14 +239,15 @@ fun Launcher(nav: NavController, vm: AppViewModel) {
             }
         }
         items(current, key = { it.key }) { g ->
-            GameCard(g, s.records[g.key]?.status, s.records[g.key]?.detail,
-                onClaim = { nav.navigate("claim?key=" + Uri.encode(g.key)) },
+            val accs = s.accountList.filter { it.store == g.store && it.connected }
+            GameCard(g, accs.map { a -> a.title() to (s.records[com.rfc12.freegames.model.recordKey(a.id, g.key)]?.status ?: ClaimStatus.NEW) },
+                onClaim = if (g.store in connectedStores && accs.any { !Repo.isDone(s, it, g) }) ({ nav.navigate("claim?key=" + Uri.encode(g.key)) }) else null,
                 onOpen = { Browsers.open(context, g.pageUrl, s.settings.browserPackage) },
                 onPick = { pickFor = g })
         }
         if (upcoming.isNotEmpty()) {
             item { Section(stringResource(R.string.upcoming)) }
-            items(upcoming, key = { it.key }) { g -> GameCard(g, null, null, onClaim = null, onOpen = { Browsers.open(context, g.pageUrl, s.settings.browserPackage) }, onPick = { pickFor = g }) }
+            items(upcoming, key = { it.key }) { g -> GameCard(g, emptyList(), onClaim = null, onOpen = { Browsers.open(context, g.pageUrl, s.settings.browserPackage) }, onPick = { pickFor = g }) }
         }
         item { Text(stringResource(R.string.disclaimer), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
     }
@@ -247,29 +255,37 @@ fun Launcher(nav: NavController, vm: AppViewModel) {
 }
 
 @Composable
-fun AccountCard(store: Store, a: Account?, enabled: Boolean, onConnect: () -> Unit, onVerify: () -> Unit) {
+fun StoreAccounts(store: Store, accounts: List<Account>, enabled: Boolean, onAdd: () -> Unit, onManage: (Account) -> Unit, onAuto: (Account, Boolean) -> Unit) {
+    val canAdd = enabled && (accounts.isEmpty() || ClaimEngine.multiAccountSupported())
     Card(colors = CardDefaults.cardColors(MaterialTheme.colorScheme.surface), shape = RoundedCornerShape(20.dp)) {
-        Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
-            StoreBadge(store)
-            Spacer(Modifier.width(12.dp))
-            Column(Modifier.weight(1f)) {
-                Text(store.label(), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                when {
-                    !enabled -> Text(stringResource(R.string.store_disabled), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    a?.connected == true -> Text(a.displayName.ifBlank { stringResource(R.string.connected) }, style = MaterialTheme.typography.bodySmall, color = Palette.Accent, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    else -> Text(stringResource(R.string.not_connected), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                StoreBadge(store); Spacer(Modifier.width(12.dp))
+                Column(Modifier.weight(1f)) {
+                    Text(store.label(), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                    Text(if (!enabled) stringResource(R.string.store_disabled) else pluralStringResource(R.plurals.n_accounts, accounts.size, accounts.size), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                if (canAdd) Button(onAdd) { Text(stringResource(if (accounts.isEmpty()) R.string.connect else R.string.add_account)) }
+            }
+            accounts.forEach { a ->
+                Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(MaterialTheme.colorScheme.surfaceVariant).padding(horizontal = 12.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Box(Modifier.size(10.dp).clip(CircleShape).background(if (a.connected) Palette.Accent else Palette.Error))
+                    Spacer(Modifier.width(10.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text(a.title(), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(stringResource(if (a.connected) R.string.connected else R.string.session_expired), style = MaterialTheme.typography.bodySmall, color = if (a.connected) Palette.Accent else Palette.Error)
+                    }
+                    Text(stringResource(R.string.auto), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Switch(a.autoClaim, { onAuto(a, it) }, Modifier.padding(horizontal = 4.dp))
+                    TextButton({ onManage(a) }) { Text(stringResource(R.string.manage)) }
                 }
             }
-            if (a?.connected == true) {
-                Box(Modifier.size(10.dp).clip(CircleShape).background(Palette.Accent))
-                TextButton(onVerify) { Text(stringResource(R.string.manage)) }
-            } else Button(onConnect, enabled = enabled) { Text(stringResource(R.string.connect)) }
         }
     }
 }
 
 @Composable
-fun GameCard(g: FreeGame, status: ClaimStatus?, detail: String?, onClaim: (() -> Unit)?, onOpen: () -> Unit, onPick: () -> Unit) {
+fun GameCard(g: FreeGame, statuses: List<Pair<String, ClaimStatus>>, onClaim: (() -> Unit)?, onOpen: () -> Unit, onPick: () -> Unit) {
     Card(colors = CardDefaults.cardColors(MaterialTheme.colorScheme.surface), shape = RoundedCornerShape(20.dp)) {
         Column {
             if (g.imageUrl != null) AsyncImage(g.imageUrl, g.title, Modifier.fillMaxWidth().aspectRatio(16f / 7f), contentScale = ContentScale.Crop)
@@ -278,14 +294,13 @@ fun GameCard(g: FreeGame, status: ClaimStatus?, detail: String?, onClaim: (() ->
                     Pill(g.store.label(), g.store.color())
                     if (g.isDlc) Pill("DLC", Palette.Muted)
                     if (g.kind == GameKind.UPCOMING) Pill(stringResource(R.string.soon), Palette.Accent2)
-                    status?.let { Pill(it.label(), it.color()) }
                 }
                 Text(g.title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                 val left = if (g.kind == GameKind.UPCOMING) g.startsAt?.let { stringResource(R.string.starts_x, DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT).format(Date(it))) } else timeLeft(g.endsAt)
                 left?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
-                if (status == ClaimStatus.NEEDS_USER && detail == "captcha") Text(stringResource(R.string.captcha_hint), style = MaterialTheme.typography.bodySmall, color = Palette.Warn)
+                statuses.forEach { (name, st) -> Row(verticalAlignment = Alignment.CenterVertically) { Text(name, Modifier.weight(1f), style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis); Pill(st.label(), st.color()) } }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    if (onClaim != null && status != ClaimStatus.CLAIMED && status != ClaimStatus.ALREADY_OWNED) Button(onClaim) { Text(stringResource(R.string.claim)) }
+                    if (onClaim != null) Button(onClaim) { Text(stringResource(R.string.claim)) }
                     FilledTonalButton(onOpen) { Icon(Icons.AutoMirrored.Filled.OpenInNew, null, Modifier.size(16.dp)); Text(" " + stringResource(R.string.open)) }
                     TextButton(onPick) { Text(stringResource(R.string.open_with)) }
                 }
@@ -310,32 +325,39 @@ fun BrowserPicker(onDismiss: () -> Unit, onPick: (String?) -> Unit) {
 
 // ------------------------------------------------------------------ login
 @Composable
-fun LoginScreen(nav: NavController, vm: AppViewModel, store: Store) {
+fun LoginScreen(nav: NavController, vm: AppViewModel, store: Store, accountId: String?) {
     val context = LocalContext.current
     val engine = remember { ClaimEngine(context) }
     val scope = rememberCoroutineScope()
+    val s by vm.state.collectAsStateWithLifecycle()
+    val account = remember { s.accountList.firstOrNull { it.id == accountId } ?: vm.newAccount(store) }
+    val existing = s.accountList.any { it.id == account.id }
     var web by remember { mutableStateOf<WebView?>(null) }
     var checking by remember { mutableStateOf(false) }
+    var failed by remember { mutableStateOf(false) }
     var confirmOut by remember { mutableStateOf(false) }
-    val s by vm.state.collectAsStateWithLifecycle()
     DisposableEffect(Unit) { onDispose { web?.destroy() } }
     Column(Modifier.fillMaxSize().statusBarsPadding()) {
         Row(Modifier.fillMaxWidth().padding(6.dp), verticalAlignment = Alignment.CenterVertically) {
             IconButton({ nav.popBackStack() }) { Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.back)) }
             StoreBadge(store, 32); Spacer(Modifier.width(8.dp))
-            Text(store.label(), Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
-            if (s.accounts[store]?.connected == true) TextButton({ confirmOut = true }) { Text(stringResource(R.string.sign_out), color = Palette.Error) }
+            Text(if (existing) account.title() else stringResource(R.string.new_account_x, store.label()), Modifier.weight(1f), style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            if (existing) TextButton({ confirmOut = true }) { Text(stringResource(R.string.remove), color = Palette.Error) }
             Button(enabled = !checking, onClick = {
                 val w = web ?: return@Button
-                checking = true
-                scope.launch { vm.repo.setAccount(engine.checkAccount(w, store)); checking = false; nav.popBackStack() }
+                checking = true; failed = false
+                scope.launch {
+                    val checked = engine.checkAccount(w, account)
+                    checking = false
+                    if (checked.connected || existing) { vm.setAccount(checked); nav.popBackStack() } else failed = true
+                }
             }) { Text(stringResource(if (checking) R.string.checking else R.string.done)) }
         }
-        Text(stringResource(R.string.login_hint), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = 14.dp))
-        AndroidView(factory = { c -> WebView(c).also { ClaimEngine.configure(it); it.webViewClient = android.webkit.WebViewClient(); it.loadUrl(store.loginUrl); web = it } }, modifier = Modifier.fillMaxSize().padding(top = 6.dp))
+        Text(stringResource(if (failed) R.string.login_not_detected else R.string.login_hint), style = MaterialTheme.typography.bodySmall, color = if (failed) Palette.Warn else MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = 14.dp))
+        AndroidView(factory = { c -> WebView(c).also { ClaimEngine.configure(it, account.profile); it.webViewClient = android.webkit.WebViewClient(); it.loadUrl(if (existing) store.accountUrl else store.loginUrl); web = it } }, modifier = Modifier.fillMaxSize().padding(top = 6.dp))
     }
-    if (confirmOut) AlertDialog(onDismissRequest = { confirmOut = false }, title = { Text(stringResource(R.string.sign_out)) }, text = { Text(stringResource(R.string.sign_out_body, store.label())) },
-        confirmButton = { TextButton({ engine.signOut(store); vm.setAccount(Account(store, false, "", System.currentTimeMillis())); confirmOut = false; nav.popBackStack() }) { Text(stringResource(R.string.sign_out), color = Palette.Error) } },
+    if (confirmOut) AlertDialog(onDismissRequest = { confirmOut = false }, title = { Text(stringResource(R.string.remove)) }, text = { Text(stringResource(R.string.sign_out_body, account.title())) },
+        confirmButton = { TextButton({ vm.removeAccount(account); confirmOut = false; nav.popBackStack() }) { Text(stringResource(R.string.remove), color = Palette.Error) } },
         dismissButton = { TextButton({ confirmOut = false }) { Text(stringResource(R.string.cancel)) } })
 }
 
@@ -345,24 +367,27 @@ fun ClaimScreen(nav: NavController, vm: AppViewModel, key: String?) {
     val context = LocalContext.current
     val engine = remember { ClaimEngine(context) }
     val s by vm.state.collectAsStateWithLifecycle()
-    val targets = remember { if (key != null) s.games.filter { it.key == key } else Repo.pending(s) }
-    val results = remember { mutableStateListOf<Pair<FreeGame, ClaimStatus>>() }
+    val targets = remember { Repo.pending(s).filter { key == null || it.second.key == key } }
+    val results = remember { mutableStateListOf<Triple<Account, FreeGame, ClaimStatus>>() }
     var idx by remember { mutableIntStateOf(0) }
     var token by remember { mutableStateOf("") }
     var waitingUser by remember { mutableStateOf(false) }
     var resumeTick by remember { mutableIntStateOf(0) }
-    var web by remember { mutableStateOf<WebView?>(null) }
-    DisposableEffect(Unit) { onDispose { web?.destroy() } }
+    val webs = remember { mutableMapOf<String, WebView>() }
+    DisposableEffect(Unit) { onDispose { webs.values.forEach { it.destroy() } } }
+    val current = targets.getOrNull(idx)
+    var webReady by remember { mutableStateOf<String?>(null) }
 
-    LaunchedEffect(web, idx, resumeTick) {
-        val w = web ?: return@LaunchedEffect
-        val g = targets.getOrNull(idx) ?: return@LaunchedEffect
+    LaunchedEffect(webReady, idx, resumeTick) {
+        val (a, g) = current ?: return@LaunchedEffect
+        val w = webs[a.id] ?: return@LaunchedEffect
         waitingUser = false
-        vm.repo.record(g, ClaimStatus.CLAIMING)
-        val out = engine.claim(w, g, reload = resumeTick == 0) { token = it }
-        vm.repo.record(g, out.status, out.detail)
+        vm.repo.record(a, g, ClaimStatus.CLAIMING)
+        // Interactive: if the store shows a real challenge, wait for the user and continue automatically.
+        val out = engine.claim(w, g, reload = resumeTick == 0, interactive = true) { token = it }
+        vm.repo.record(a, g, out.status, out.detail)
         if (out.status == ClaimStatus.NEEDS_USER || out.status == ClaimStatus.NEEDS_LOGIN) { waitingUser = true; return@LaunchedEffect }
-        results += g to out.status
+        results += Triple(a, g, out.status)
         resumeTick = 0; idx++
     }
 
@@ -371,35 +396,43 @@ fun ClaimScreen(nav: NavController, vm: AppViewModel, key: String?) {
             IconButton({ nav.popBackStack() }) { Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.back)) }
             Text(stringResource(R.string.claiming_x_of_y, (idx + 1).coerceAtMost(targets.size), targets.size), Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
         }
-        val g = targets.getOrNull(idx)
-        if (targets.isEmpty() || g == null) {
+        if (current == null) {
             Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(stringResource(if (targets.isEmpty()) R.string.nothing_to_claim else R.string.claim_finished), style = MaterialTheme.typography.headlineSmall)
-                results.forEach { (rg, st) -> Row { Text(rg.title, Modifier.weight(1f)); Pill(st.label(), st.color()) } }
+                results.forEach { (a, g, st) -> Row(verticalAlignment = Alignment.CenterVertically) { Column(Modifier.weight(1f)) { Text(g.title, maxLines = 1, overflow = TextOverflow.Ellipsis); Text(a.title(), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }; Pill(st.label(), st.color()) } }
                 Button({ nav.popBackStack() }, Modifier.fillMaxWidth()) { Text(stringResource(R.string.done)) }
             }
         } else {
+            val (a, g) = current
             Column(Modifier.padding(horizontal = 14.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     StoreBadge(g.store, 28); Spacer(Modifier.width(8.dp))
-                    Text(g.title, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                    Column(Modifier.weight(1f)) {
+                        Text(g.title, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(a.title(), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
                     if (!waitingUser) CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
                 }
                 Text(stringResource(R.string.step_x, tokenLabel(token)), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                if (!waitingUser && token in setOf("CAPTCHA", "LOGIN", "AGE")) Text(stringResource(R.string.solve_and_wait), style = MaterialTheme.typography.bodySmall, color = Palette.Warn, modifier = Modifier.padding(vertical = 4.dp))
                 if (waitingUser) {
-                    val st = s.records[g.key]
+                    val st = s.records[com.rfc12.freegames.model.recordKey(a.id, g.key)]
                     Card(colors = CardDefaults.cardColors(Palette.Warn.copy(alpha = .14f)), modifier = Modifier.padding(vertical = 8.dp)) {
                         Column(Modifier.padding(12.dp)) {
-                            Text(stringResource(if (st?.status == ClaimStatus.NEEDS_LOGIN) R.string.need_login_body else if (st?.detail == "age") R.string.need_age_body else R.string.need_user_body), color = Palette.Warn)
+                            Text(stringResource(if (st?.status == ClaimStatus.NEEDS_LOGIN) R.string.need_login_body else R.string.need_user_body), color = Palette.Warn)
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 Button({ resumeTick++ }) { Text(stringResource(R.string.continue_)) }
-                                OutlinedButton({ results += g to (st?.status ?: ClaimStatus.FAILED); resumeTick = 0; idx++ }) { Text(stringResource(R.string.skip)) }
+                                OutlinedButton({ results += Triple(a, g, st?.status ?: ClaimStatus.FAILED); resumeTick = 0; idx++ }) { Text(stringResource(R.string.skip)) }
                             }
                         }
                     }
                 }
             }
-            AndroidView(factory = { c -> WebView(c).also { ClaimEngine.configure(it); web = it } }, modifier = Modifier.fillMaxSize().padding(top = 6.dp))
+            // A separate WebView per account so each one uses its own isolated profile.
+            androidx.compose.runtime.key(a.id) {
+                AndroidView(factory = { c -> (webs[a.id] ?: WebView(c).also { ClaimEngine.configure(it, a.profile); webs[a.id] = it }).also { webReady = a.id } },
+                    modifier = Modifier.fillMaxSize().padding(top = 6.dp))
+            }
         }
     }
 }
@@ -495,7 +528,7 @@ fun SettingsScreen(vm: AppViewModel) {
     if (pick) BrowserPicker(onDismiss = { pick = false }) { pkg -> vm.settings { it.copy(browserPackage = pkg) }; pick = false }
     if (confirmWipe) AlertDialog(onDismissRequest = { confirmWipe = false }, title = { Text(stringResource(R.string.wipe)) }, text = { Text(stringResource(R.string.wipe_body)) },
         confirmButton = { TextButton({
-            val e = ClaimEngine(context); Store.entries.forEach { e.signOut(it) }
+            val e = ClaimEngine(context); s.accountList.forEach { e.signOut(it.store, it.profile) }; Store.entries.forEach { e.signOut(it) }
             android.webkit.CookieManager.getInstance().removeAllCookies(null)
             android.webkit.WebStorage.getInstance().deleteAllData()
             vm.wipe(); confirmWipe = false

@@ -105,10 +105,21 @@
     <string name="update_skip">このバージョンをスキップ</string>
     <string name="up_to_date">最新バージョンです。</string>
     <string name="update_error">確認できませんでした（オフライン）。</string>
+    <string name="multi_unsupported">お使いのAndroid System WebViewは個別プロファイルに対応していないため、1ストア1アカウントのみです。複数使うにはPlayストアで更新してください。</string>
+    <string name="add_account">アカウント追加</string>
+    <string name="session_expired">ログアウトまたは期限切れ</string>
+    <string name="auto">自動</string>
+    <string name="new_account_x">%1$sの新しいアカウント</string>
+    <string name="remove">削除</string>
+    <string name="login_not_detected">まだログインを確認できません。ログインを完了してから再度「完了」をタップしてください。</string>
+    <string name="solve_and_wait">下のページで完了してください。終わり次第、自動で続行します。</string>
     <plurals name="new_free_games">
         <item quantity="other">新しい無料ゲーム%1$d件</item>
     </plurals>
     <plurals name="claimed_total">
         <item quantity="other">合計%1$d件受け取り</item>
+    </plurals>
+    <plurals name="n_accounts">
+        <item quantity="other">%1$d件のアカウント</item>
     </plurals>
 </resources>

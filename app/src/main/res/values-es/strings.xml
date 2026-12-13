@@ -105,6 +105,14 @@
     <string name="update_skip">Omitir esta versión</string>
     <string name="up_to_date">Tienes la última versión.</string>
     <string name="update_error">No se pudo comprobar (sin conexión).</string>
+    <string name="multi_unsupported">Tu versión de Android System WebView no admite perfiles separados: solo una cuenta por tienda. Actualízala en Play Store para usar varias.</string>
+    <string name="add_account">Añadir cuenta</string>
+    <string name="session_expired">Sesión cerrada o vencida</string>
+    <string name="auto">Auto</string>
+    <string name="new_account_x">Nueva cuenta de %1$s</string>
+    <string name="remove">Quitar</string>
+    <string name="login_not_detected">Aún no se detecta la sesión. Termina de iniciar sesión y vuelve a tocar Listo.</string>
+    <string name="solve_and_wait">Resuélvelo en la página de abajo: la app seguirá sola en cuanto termines.</string>
     <plurals name="new_free_games">
         <item quantity="one">%1$d juego gratis nuevo</item>
         <item quantity="other">%1$d juegos gratis nuevos</item>
@@ -112,5 +120,9 @@
     <plurals name="claimed_total">
         <item quantity="one">%1$d juego reclamado en total</item>
         <item quantity="other">%1$d juegos reclamados en total</item>
+    </plurals>
+    <plurals name="n_accounts">
+        <item quantity="one">%1$d cuenta</item>
+        <item quantity="other">%1$d cuentas</item>
     </plurals>
 </resources>

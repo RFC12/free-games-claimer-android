@@ -105,6 +105,14 @@
     <string name="update_skip">Ignorer cette version</string>
     <string name="up_to_date">Tu as la dernière version.</string>
     <string name="update_error">Vérification impossible (hors ligne).</string>
+    <string name="multi_unsupported">Ton Android System WebView ne gère pas les profils séparés : un seul compte par boutique. Mets-le à jour sur le Play Store pour en utiliser plusieurs.</string>
+    <string name="add_account">Ajouter un compte</string>
+    <string name="session_expired">Déconnecté ou expiré</string>
+    <string name="auto">Auto</string>
+    <string name="new_account_x">Nouveau compte %1$s</string>
+    <string name="remove">Retirer</string>
+    <string name="login_not_detected">Session non détectée. Termine la connexion et touche à nouveau Terminé.</string>
+    <string name="solve_and_wait">Termine-le sur la page ci-dessous : l\'app reprend toute seule dès que c\'est fait.</string>
     <plurals name="new_free_games">
         <item quantity="one">%1$d nouveau jeu gratuit</item>
         <item quantity="other">%1$d nouveaux jeux gratuits</item>
@@ -112,5 +120,9 @@
     <plurals name="claimed_total">
         <item quantity="one">%1$d jeu récupéré au total</item>
         <item quantity="other">%1$d jeux récupérés au total</item>
+    </plurals>
+    <plurals name="n_accounts">
+        <item quantity="one">%1$d compte</item>
+        <item quantity="other">%1$d comptes</item>
     </plurals>
 </resources>

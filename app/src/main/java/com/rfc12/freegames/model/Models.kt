@@ -59,10 +59,22 @@ data class ClaimRecord(
     val detail: String = "",
 )
 
+/**
+ * One signed-in store account. Each account has its own isolated WebView profile
+ * (cookies and storage), so several accounts of the same store can coexist.
+ */
 @Serializable
 data class Account(
     val store: Store,
     val connected: Boolean = false,
     val displayName: String = "",
     val checkedAt: Long = 0,
-)
+    val id: String = "",
+    val profile: String = DEFAULT_PROFILE,
+    val autoClaim: Boolean = true,
+) {
+    fun title(): String = displayName.ifBlank { store.name.lowercase().replaceFirstChar { it.uppercase() } }
+    companion object { const val DEFAULT_PROFILE = "Default" }
+}
+
+fun recordKey(accountId: String, gameKey: String) = "$accountId|$gameKey"

@@ -5,7 +5,9 @@ import com.rfc12.freegames.data.Repo
 import com.rfc12.freegames.data.Settings
 import com.rfc12.freegames.data.State
 import com.rfc12.freegames.data.UpdateChecker
+import com.rfc12.freegames.model.Account
 import com.rfc12.freegames.model.ClaimRecord
+import com.rfc12.freegames.model.recordKey
 import com.rfc12.freegames.model.ClaimStatus
 import com.rfc12.freegames.model.GameKind
 import com.rfc12.freegames.model.Store
@@ -93,12 +95,33 @@ class ClaimLogicTest {
         assertTrue(Store.GOG.isLoginUrl("https://login.gog.com/auth?client_id=1"))
     }
 
-    @Test fun pendingSkipsClaimedDisabledAndUpcoming() {
+    @Test fun pendingPerAccount() {
         val games = Sources.parseSteam("""{"results_html":"<a href=\"https://store.steampowered.com/app/1/A/\" class=\"search_result_row\"><span class=\"title\">A</span><div data-discount=\"100\"></div></a><a href=\"https://store.steampowered.com/app/2/B/\" class=\"search_result_row\"><span class=\"title\">B</span><div data-discount=\"100\"></div></a>"}""")
-        val s = State(games = games, records = mapOf("STEAM:app:1" to ClaimRecord("STEAM:app:1", "A", Store.STEAM, ClaimStatus.CLAIMED, 0)))
-        assertEquals(listOf("B"), Repo.pending(s).map { it.title })
+        val a1 = Account(Store.STEAM, connected = true, id = "s1", profile = "p1")
+        val a2 = Account(Store.STEAM, connected = true, id = "s2", profile = "p2", autoClaim = false)
+        val off = Account(Store.STEAM, connected = false, id = "s3")
+        val s = State(games = games, accountList = listOf(a1, a2, off),
+            records = mapOf(recordKey("s1", "STEAM:app:1") to ClaimRecord(recordKey("s1", "STEAM:app:1"), "A", Store.STEAM, ClaimStatus.CLAIMED, 0)))
+        val p = Repo.pending(s).map { it.first.id + ":" + it.second.title }
+        assertEquals(listOf("s1:B", "s2:A", "s2:B"), p)
+        assertEquals(listOf("s1:B"), Repo.pending(s, onlyAuto = true).map { it.first.id + ":" + it.second.title })
         assertTrue(Repo.pending(s.copy(settings = Settings(enabledStores = setOf(Store.EPIC)))).isEmpty())
         assertTrue(Repo.pending(s.copy(games = games.map { it.copy(kind = GameKind.UPCOMING) })).isEmpty())
+    }
+
+    @Test fun migratesSingleAccountFromV01() {
+        val old = State(accounts = mapOf(Store.EPIC to Account(Store.EPIC, connected = true, displayName = "Roger")),
+            records = mapOf("EPIC:x" to ClaimRecord("EPIC:x", "X", Store.EPIC, ClaimStatus.CLAIMED, 0)))
+        val m = Repo.migrate(old)
+        assertEquals(1, m.accountList.size)
+        assertEquals(Account.DEFAULT_PROFILE, m.accountList[0].profile)
+        assertTrue(m.records.containsKey(recordKey(m.accountList[0].id, "EPIC:x")))
+        assertTrue(m.accounts.isEmpty())
+    }
+
+    @Test fun waitsForUserOnlyWhenInteractive() {
+        assertEquals(ClaimStatus.NEEDS_USER, ClaimEngine.interpret(listOf("CLICKED", "CAPTCHA"), false).status)
+        assertEquals(ClaimStatus.CLAIMED, ClaimEngine.interpret(listOf("CLICKED", "CAPTCHA", "WAIT", "DONE"), false).status)
     }
 
     @Test fun versionCompare() {

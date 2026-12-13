@@ -106,6 +106,14 @@
     <string name="update_skip">Skip this version</string>
     <string name="up_to_date">You\'re up to date.</string>
     <string name="update_error">Couldn\'t check (offline).</string>
+    <string name="multi_unsupported">Your Android System WebView doesn\'t support separate profiles: one account per store only. Update it on the Play Store to use several.</string>
+    <string name="add_account">Add account</string>
+    <string name="session_expired">Signed out or expired</string>
+    <string name="auto">Auto</string>
+    <string name="new_account_x">New %1$s account</string>
+    <string name="remove">Remove</string>
+    <string name="login_not_detected">No session detected yet. Finish signing in and tap Done again.</string>
+    <string name="solve_and_wait">Complete it on the page below: the app continues by itself as soon as you\'re done.</string>
     <plurals name="new_free_games">
         <item quantity="one">%1$d new free game</item>
         <item quantity="other">%1$d new free games</item>
@@ -113,5 +121,9 @@
     <plurals name="claimed_total">
         <item quantity="one">%1$d game claimed in total</item>
         <item quantity="other">%1$d games claimed in total</item>
+    </plurals>
+    <plurals name="n_accounts">
+        <item quantity="one">%1$d account</item>
+        <item quantity="other">%1$d accounts</item>
     </plurals>
 </resources>

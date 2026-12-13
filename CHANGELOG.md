@@ -1,4 +1,9 @@
 # Changelog
 
+## v0.2.0 — 2026-12-13
+- **Multicuentas**: varias cuentas por tienda, cada una con su propio perfil aislado del navegador integrado (requiere Android System WebView 123+). La cuenta de la v0.1.0 se conserva.
+- **Reclamo manual y automático por cuenta**: botón Reclamar (por juego o todo) e interruptor «Auto» en cada cuenta para el segundo plano.
+- **Captcha**: se corrigió un falso positivo; el captcha invisible de Epic ya no detiene el reclamo. Si aparece un reto visible, la app espera a que lo resuelvas y continúa sola. La app no resuelve ni evita captchas.
+
 ## v0.1.0 — 2026-12-13
 Primera versión: launcher con cuentas Epic/Steam/GOG, detección de juegos gratis (actuales y próximos), reclamo asistido en navegador integrado, abrir en cualquier navegador, revisión en segundo plano de bajo consumo, reclamo automático experimental, notificaciones, historial, aviso de actualizaciones y 5 idiomas.
