@@ -89,6 +89,7 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import coil.compose.AsyncImage
+import androidx.compose.animation.core.animateFloat
 import androidx.compose.ui.unit.sp
 import androidx.compose.material3.LinearProgressIndicator
 import com.rfc12.freegames.BuildConfig
@@ -536,7 +537,7 @@ fun ClaimSteps(store: Store, token: String, attention: Boolean, key: String) {
     if (now > reached) reached = now
     var seconds by remember(key) { mutableIntStateOf(0) }
     LaunchedEffect(key) { while (true) { kotlinx.coroutines.delay(1000); seconds++ } }
-    val pulse by androidx.compose.animation.core.rememberInfiniteTransition(label = "p").animateFloat(.35f, 1f,
+    val pulse by androidx.compose.animation.core.rememberInfiniteTransition(label = "p").animateFloat(initialValue = .35f, targetValue = 1f, animationSpec =
         androidx.compose.animation.core.infiniteRepeatable(androidx.compose.animation.core.tween(700), androidx.compose.animation.core.RepeatMode.Reverse), label = "a")
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
