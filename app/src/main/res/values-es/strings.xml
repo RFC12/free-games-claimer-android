@@ -136,6 +136,8 @@
     <string name="set">Configurar</string>
     <string name="sync_libraries">Verificar bibliotecas</string>
     <string name="syncing_libraries">Revisando en cada cuenta si ya tienes estos juegos…</string>
+    <string name="tk_error">error del script: %1$s</string>
+    <string name="age_needs_birthdate">Epic pide tu fecha de nacimiento. Configúrala una vez en Ajustes › Tiendas y la app la responderá sola en todas tus cuentas.</string>
     <plurals name="new_free_games">
         <item quantity="one">%1$d juego gratis nuevo</item>
         <item quantity="other">%1$d juegos gratis nuevos</item>

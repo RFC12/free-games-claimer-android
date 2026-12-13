@@ -391,7 +391,7 @@ fun ClaimScreen(nav: NavController, vm: AppViewModel, key: String?) {
         waitingUser = false
         vm.repo.record(a, g, ClaimStatus.CLAIMING)
         // Interactive: if the store shows a real challenge, wait for the user and continue automatically.
-        val out = engine.claim(w, g, reload = resumeTick == 0, interactive = true, adult = vm.repo.current().settings.isAdult(), birthDate = vm.repo.current().settings.birthDate) { token = it }
+        val out = engine.claim(w, g, reload = resumeTick == 0, interactive = true, adult = vm.repo.current().settings.isAdult(), birthDate = vm.repo.current().settings.birthDate, profile = a.profile) { token = it }
         vm.repo.record(a, g, out.status, out.detail)
         if (out.status == ClaimStatus.NEEDS_USER || out.status == ClaimStatus.NEEDS_LOGIN) { waitingUser = true; return@LaunchedEffect }
         results += Triple(a, g, out.status)
@@ -407,7 +407,7 @@ fun ClaimScreen(nav: NavController, vm: AppViewModel, key: String?) {
             if (current != null) TextButton({
                 val w = webs[current.first.id] ?: return@TextButton
                 scope.launch {
-                    val text = "Free Games Claimer ${BuildConfig.VERSION_NAME} · ${current.second.store} · ${tokenLabelRaw(token)}\n" + engine.diagnose(w)
+                    val text = "Free Games Claimer ${BuildConfig.VERSION_NAME} · ${current.second.store} · ${tokenLabelRaw(token)}\n" + engine.diagnose(w, current.second.store)
                     val cm = context.getSystemService(android.content.ClipboardManager::class.java)
                     cm.setPrimaryClip(android.content.ClipData.newPlainText("diagnostic", text))
                     android.widget.Toast.makeText(context, copied, android.widget.Toast.LENGTH_SHORT).show()
@@ -433,6 +433,7 @@ fun ClaimScreen(nav: NavController, vm: AppViewModel, key: String?) {
                     if (!waitingUser) CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
                 }
                 Text(stringResource(R.string.step_x, tokenLabel(token)), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                if (token == "AGE" && s.settings.birthDate.isBlank()) Text(stringResource(R.string.age_needs_birthdate), style = MaterialTheme.typography.bodySmall, color = Palette.Warn, modifier = Modifier.padding(vertical = 4.dp))
                 if (!waitingUser && token in setOf("CAPTCHA", "LOGIN", "AGE")) Text(stringResource(R.string.solve_and_wait), style = MaterialTheme.typography.bodySmall, color = Palette.Warn, modifier = Modifier.padding(vertical = 4.dp))
                 if (waitingUser) {
                     val st = s.records[com.rfc12.freegames.model.recordKey(a.id, g.key)]
@@ -485,7 +486,7 @@ fun ClaimScreen(nav: NavController, vm: AppViewModel, key: String?) {
 fun tokenLabelRaw(t: String) = t.ifBlank { "WAIT" }
 
 @Composable
-fun tokenLabel(t: String) = stringResource(when (t) {
+fun tokenLabel(t: String): String = if (t.startsWith("ERR:")) stringResource(R.string.tk_error, t.removePrefix("ERR:").take(80)) else stringResource(when (t) {
     "FALLBACK" -> R.string.tk_fallback
     "CLICKED", "PROCESSING" -> R.string.tk_clicked; "LOGIN" -> R.string.tk_login; "CAPTCHA" -> R.string.tk_captcha; "OWNED" -> R.string.tk_owned
     "DONE" -> R.string.tk_done; "AGE" -> R.string.tk_age; "NONE" -> R.string.tk_none; else -> R.string.tk_wait

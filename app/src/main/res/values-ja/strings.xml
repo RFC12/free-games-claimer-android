@@ -136,6 +136,8 @@
     <string name="set">設定</string>
     <string name="sync_libraries">ライブラリを確認</string>
     <string name="syncing_libraries">各アカウントで所有状況を確認中…</string>
+    <string name="tk_error">スクリプトエラー：%1$s</string>
+    <string name="age_needs_birthdate">Epicが生年月日を求めています。設定 › ストアで一度設定すれば、すべてのアカウントで自動入力します。</string>
     <plurals name="new_free_games">
         <item quantity="other">新しい無料ゲーム%1$d件</item>
     </plurals>

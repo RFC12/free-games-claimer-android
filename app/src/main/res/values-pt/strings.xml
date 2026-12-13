@@ -136,6 +136,8 @@
     <string name="set">Definir</string>
     <string name="sync_libraries">Verificar bibliotecas</string>
     <string name="syncing_libraries">Verificando em cada conta se você já tem estes jogos…</string>
+    <string name="tk_error">erro do script: %1$s</string>
+    <string name="age_needs_birthdate">A Epic pede sua data de nascimento. Defina uma vez em Ajustes › Lojas e o app responde sozinho em todas as contas.</string>
     <plurals name="new_free_games">
         <item quantity="one">%1$d novo jogo grátis</item>
         <item quantity="other">%1$d novos jogos grátis</item>

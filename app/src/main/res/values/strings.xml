@@ -137,6 +137,8 @@
     <string name="set">Set</string>
     <string name="sync_libraries">Check libraries</string>
     <string name="syncing_libraries">Checking each account for games you already own…</string>
+    <string name="tk_error">script error: %1$s</string>
+    <string name="age_needs_birthdate">Epic asks for your date of birth. Set it once in Settings › Stores and the app will answer it for all your accounts.</string>
     <plurals name="new_free_games">
         <item quantity="one">%1$d new free game</item>
         <item quantity="other">%1$d new free games</item>

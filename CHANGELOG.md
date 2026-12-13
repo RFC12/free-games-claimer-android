@@ -1,5 +1,10 @@
 # Changelog
 
+## v0.5.1 — 2026-12-13
+- Epic: si guardaste tu fecha de nacimiento (18+), la app aplica en cada cuenta el mismo ajuste que Epic guarda tras su verificación de edad, así la ventana de fecha ya no bloquea el reclamo.
+- Si falta la fecha de nacimiento, la pantalla lo indica en vez de quedarse en «cargando página».
+- Los errores del script ahora se muestran en pantalla y en el diagnóstico en lugar de quedar ocultos.
+
 ## v0.5.0 — 2026-12-13
 - **Verificar bibliotecas**: la app revisa con cada cuenta, en segundo plano y sin pulsar nada, si la tienda ya muestra el juego «En la biblioteca», y marca Reclamado o pendiente. Se ejecuta al abrir la app, al terminar un reclamo y con el botón «Verificar bibliotecas». Si una sesión venció, la cuenta se marca para volver a conectarla.
 - Un reclamo interrumpido ya no se queda en «Reclamando».

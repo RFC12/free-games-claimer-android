@@ -207,7 +207,12 @@ function visibleChallenge(doc){
         /** Epic: product page (checkout opens inside it). Others: the claim URL. */
         fun startUrl(g: FreeGame): String = if (g.store == Store.EPIC && "/p/" in g.pageUrl) g.pageUrl else g.claimUrl
 
-        fun scriptFor(store: Store, adult: Boolean = false, birthDate: String = "") = when (store) {
+        /** Runs [body] (an IIFE) and turns any exception into "ERR:<message>" instead of a silent null. */
+        fun guarded(body: String) = "(function(){try{return " + body.trim() + ";}catch(e){return 'ERR:'+(e&&e.message||e);}})()"
+
+        fun scriptFor(store: Store, adult: Boolean = false, birthDate: String = "") = guarded(scriptBody(store, adult, birthDate))
+
+        private fun scriptBody(store: Store, adult: Boolean, birthDate: String) = when (store) {
             Store.EPIC -> EPIC_SCRIPT.replaceFirst("(function(){", "(function(){var ADULT=$adult;var DOB='${birthDate.filter { it.isDigit() || it == '-' }}';" + VISIBLE_CHALLENGE)
             Store.STEAM -> STEAM_SCRIPT
             Store.GOG -> GOG_SCRIPT
@@ -267,7 +272,7 @@ function visibleChallenge(doc){
 
     private suspend fun eval(web: WebView, script: String): String = withContext(Dispatchers.Main) {
         val r = CompletableDeferred<String>()
-        web.evaluateJavascript(script) { v -> r.complete(v?.trim('"') ?: "") }
+        web.evaluateJavascript(script) { v -> r.complete(if (v == null || v == "null") "" else v.trim('"')) }
         withTimeoutOrNull(10_000) { r.await() } ?: ""
     }
 
@@ -279,21 +284,28 @@ function visibleChallenge(doc){
      * [interactive]: the page is on screen, so when a visible challenge or sign-in appears the
      * engine keeps waiting (up to [userWaitMs]) for the user to complete it, then continues alone.
      */
-    suspend fun claim(web: WebView, game: FreeGame, timeoutMs: Long = 75_000, reload: Boolean = true, interactive: Boolean = false, userWaitMs: Long = 240_000, adult: Boolean = false, birthDate: String = "", onProgress: (String) -> Unit = {}): Outcome {
+    suspend fun claim(web: WebView, game: FreeGame, timeoutMs: Long = 75_000, reload: Boolean = true, interactive: Boolean = false, userWaitMs: Long = 240_000, adult: Boolean = false, birthDate: String = "", profile: String = Account.DEFAULT_PROFILE, onProgress: (String) -> Unit = {}): Outcome {
         if (reload) {
-            withContext(Dispatchers.Main) { web.settings.userAgentString = if (game.store == Store.EPIC) DESKTOP_UA else null }
+            withContext(Dispatchers.Main) {
+                web.settings.userAgentString = if (game.store == Store.EPIC) DESKTOP_UA else null
+                // Same cookie Epic stores after an adult answers its age check; only for users whose saved birth date is 18+.
+                if (game.store == Store.EPIC && adult) {
+                    cookies(profile).setCookie("https://store.epicgames.com", "HasAcceptedAgeGates=USK:9007199254740991,general:18,EPIC SUGGESTED RATING:18; Path=/; Max-Age=31536000")
+                    cookies(profile).flush()
+                }
+            }
             load(web, startUrl(game)) // heavy pages may keep loading; polling decides the outcome
         }
         val tokens = mutableListOf<String>()
         val script = scriptFor(game.store, adult, birthDate)
-        var lastActive = System.currentTimeMillis(); var usedFallback = false
+        var lastActive = System.currentTimeMillis(); var usedFallback = false; var lastError = ""
         val start = System.currentTimeMillis()
         var clicks = 0
         var deadline = start + timeoutMs
         while (System.currentTimeMillis() < deadline) {
             delay(1800)
-            val tok = eval(web, script).ifBlank { "WAIT" }
-            tokens += tok; onProgress(tok)
+            val tok = eval(web, script).ifBlank { "WAIT" }.let { if (it.startsWith("ERR:")) { lastError = it; "WAIT" } else it }
+            tokens += tok; onProgress(if (lastError.isNotEmpty() && tok == "WAIT") lastError else tok)
             when (tok) {
                 "REGION" -> return Outcome(ClaimStatus.FAILED, "region")
                 "CAPTCHA", "LOGIN", "AGE", "PIN" -> if (interactive) { deadline = maxOf(deadline, System.currentTimeMillis() + userWaitMs); continue } else return interpret(tokens, false)
@@ -308,7 +320,7 @@ function visibleChallenge(doc){
                 }
             }
         }
-        return interpret(tokens, true)
+        return interpret(tokens, true).let { if (lastError.isNotEmpty() && it.status == ClaimStatus.FAILED) it.copy(detail = lastError.take(120)) else it }
     }
 
     /**
@@ -321,13 +333,13 @@ function visibleChallenge(doc){
         val start = System.currentTimeMillis()
         while (System.currentTimeMillis() - start < timeoutMs) {
             delay(1500)
-            when (val t = eval(web, OWNED_SCRIPT)) { "OWNED", "NOT_OWNED", "LOGIN" -> return t }
+            when (val t = eval(web, guarded(OWNED_SCRIPT))) { "OWNED", "NOT_OWNED", "LOGIN" -> return t }
         }
         return "UNKNOWN"
     }
 
     /** Short, shareable page report (button labels, dialogs, frames) for debugging a stuck claim. No passwords or cookies. */
-    suspend fun diagnose(web: WebView): String = eval(web, DIAG_SCRIPT).replace("\\n", "\n").replace("\\\"", "\"")
+    suspend fun diagnose(web: WebView, store: Store = Store.EPIC): String = eval(web, guarded(DIAG_SCRIPT)).replace("\\n", "\n").replace("\\\"", "\"")
 
     /** Opens the store account page: a redirect to sign-in means there is no session. */
     suspend fun checkAccount(web: WebView, account: Account): Account {

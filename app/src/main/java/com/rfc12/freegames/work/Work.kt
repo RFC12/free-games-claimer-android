@@ -132,7 +132,7 @@ class CheckWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx,
             try {
                 for (g in games) {
                     repo.record(account, g, ClaimStatus.CLAIMING)
-                    val out = engine.claim(web, g, adult = s.settings.isAdult(), birthDate = s.settings.birthDate)
+                    val out = engine.claim(web, g, adult = s.settings.isAdult(), birthDate = s.settings.birthDate, profile = account.profile)
                     repo.record(account, g, out.status, out.detail)
                     val label = "${g.title} (${account.title()})"
                     when (out.status) {
