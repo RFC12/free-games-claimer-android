@@ -134,6 +134,13 @@ class ClaimLogicTest {
         assertFalse(Settings().isAdult(today))
     }
 
+    @Test fun interruptedClaimsAreCleared() {
+        val s = State(records = mapOf(
+            "a|x" to ClaimRecord("a|x", "X", Store.EPIC, ClaimStatus.CLAIMING, 0),
+            "a|y" to ClaimRecord("a|y", "Y", Store.EPIC, ClaimStatus.CLAIMED, 0)))
+        assertEquals(setOf("a|y"), Repo.clearStale(s).records.keys)
+    }
+
     @Test fun versionCompare() {
         assertTrue(UpdateChecker.isNewer("v0.2.0", "0.1.0"))
         assertFalse(UpdateChecker.isNewer("v0.1.0", "0.1.0"))

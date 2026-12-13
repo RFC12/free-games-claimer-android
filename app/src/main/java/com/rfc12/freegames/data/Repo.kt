@@ -103,6 +103,9 @@ class Repo private constructor(private val context: Context) {
             return s.copy(accountList = list, accounts = emptyMap(), records = recs)
         }
 
+        /** A claim interrupted mid-way (app closed / screen left) must not stay "Claiming" forever. */
+        fun clearStale(s: State): State = s.copy(records = s.records.filterValues { it.status != ClaimStatus.CLAIMING })
+
         fun isDone(s: State, account: Account, game: FreeGame) =
             s.records[recordKey(account.id, game.key)]?.status in setOf(ClaimStatus.CLAIMED, ClaimStatus.ALREADY_OWNED)
 

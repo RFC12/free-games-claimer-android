@@ -134,6 +134,8 @@
     <string name="birth_date_unset">Não definida: lojas que pedirem sua idade vão perguntar a você.</string>
     <string name="birth_date_sub">Usada só para responder às verificações de idade das lojas (como o preenchimento automático do navegador). Fica só neste celular.</string>
     <string name="set">Definir</string>
+    <string name="sync_libraries">Verificar bibliotecas</string>
+    <string name="syncing_libraries">Verificando em cada conta se você já tem estes jogos…</string>
     <plurals name="new_free_games">
         <item quantity="one">%1$d novo jogo grátis</item>
         <item quantity="other">%1$d novos jogos grátis</item>

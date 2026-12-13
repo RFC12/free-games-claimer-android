@@ -135,6 +135,8 @@
     <string name="birth_date_unset">Not set: stores that ask your age will ask you.</string>
     <string name="birth_date_sub">Only used to answer the stores\' age checks (like browser autofill). Stored only on this phone.</string>
     <string name="set">Set</string>
+    <string name="sync_libraries">Check libraries</string>
+    <string name="syncing_libraries">Checking each account for games you already own…</string>
     <plurals name="new_free_games">
         <item quantity="one">%1$d new free game</item>
         <item quantity="other">%1$d new free games</item>

@@ -134,6 +134,8 @@
     <string name="birth_date_unset">Sin configurar: las tiendas que pidan tu edad te la preguntarán.</string>
     <string name="birth_date_sub">Se usa solo para responder las verificaciones de edad de las tiendas (como el autocompletar del navegador). Se guarda solo en este teléfono.</string>
     <string name="set">Configurar</string>
+    <string name="sync_libraries">Verificar bibliotecas</string>
+    <string name="syncing_libraries">Revisando en cada cuenta si ya tienes estos juegos…</string>
     <plurals name="new_free_games">
         <item quantity="one">%1$d juego gratis nuevo</item>
         <item quantity="other">%1$d juegos gratis nuevos</item>

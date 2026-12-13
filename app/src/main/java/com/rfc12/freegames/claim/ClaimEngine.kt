@@ -213,6 +213,20 @@ function visibleChallenge(doc){
             Store.GOG -> GOG_SCRIPT
         }
 
+        val OWNED_SCRIPT = """
+(function(){
+ var u=location.href;
+ if(u.indexOf('/id/login')>=0||u.indexOf('/login')>=0||u.indexOf('login.gog.com')>=0) return 'LOGIN';
+ if(document.querySelector('.game_area_already_owned')) return 'OWNED';
+ var texts=[].slice.call(document.querySelectorAll('button,a,[role="button"]')).map(function(x){return (x.innerText||'').trim()});
+ if(texts.some(function(t){return /^(in library|en la biblioteca|na biblioteca|dans la bibliothèque|ライブラリにあり.*|owned|en propiedad|ver en la biblioteca|view in library|in your library|en tu biblioteca)$/i.test(t)})) return 'OWNED';
+ var nav=document.querySelector('egs-navigation');
+ if(nav && nav.getAttribute('isloggedin')==='false') return 'LOGIN';
+ if(/store\.steampowered\.com/.test(u) && !document.querySelector('#account_pulldown')) return 'LOGIN';
+ if(texts.some(function(t){return /^(get|obtener|conseguir|obter|obtenir|入手する|入手|add to account|añadir a la cuenta|agregar a la cuenta|adicionar à conta|ajouter au compte|add to cart|añadir al carro|agregar al carrito)$/i.test(t)})) return 'NOT_OWNED';
+ return 'WAIT';
+})()""".trimIndent()
+
         val DIAG_SCRIPT = """
 (function(){
  function lab(d){return [].slice.call(d.querySelectorAll('button,a[role="button"]')).filter(function(x){return x.offsetParent!==null}).slice(0,25).map(function(x){return (x.innerText||'').trim().slice(0,30)+(x.disabled?'(off)':'')}).filter(Boolean).join(' | ');}
@@ -295,6 +309,21 @@ function visibleChallenge(doc){
             }
         }
         return interpret(tokens, true)
+    }
+
+    /**
+     * Read-only library check: opens the game page with this account's session and reads whether the
+     * store shows it as owned. Never clicks anything. Returns OWNED, NOT_OWNED, LOGIN or UNKNOWN.
+     */
+    suspend fun checkOwned(web: WebView, game: FreeGame, timeoutMs: Long = 25_000): String {
+        withContext(Dispatchers.Main) { web.settings.userAgentString = if (game.store == Store.EPIC) DESKTOP_UA else null }
+        load(web, if (game.store == Store.GOG) game.pageUrl else startUrl(game))
+        val start = System.currentTimeMillis()
+        while (System.currentTimeMillis() - start < timeoutMs) {
+            delay(1500)
+            when (val t = eval(web, OWNED_SCRIPT)) { "OWNED", "NOT_OWNED", "LOGIN" -> return t }
+        }
+        return "UNKNOWN"
     }
 
     /** Short, shareable page report (button labels, dialogs, frames) for debugging a stuck claim. No passwords or cookies. */

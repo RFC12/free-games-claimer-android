@@ -194,6 +194,8 @@ fun AppRoot(openClaim: MutableState<Boolean>, vm: AppViewModel = viewModel()) {
 fun Launcher(nav: NavController, vm: AppViewModel) {
     val s by vm.state.collectAsStateWithLifecycle()
     val refreshing by vm.refreshing.collectAsStateWithLifecycle()
+    val syncing by vm.syncing.collectAsStateWithLifecycle()
+    LaunchedEffect(s.games.size, s.accountList.count { it.connected }) { if (s.games.isNotEmpty() && s.accountList.any { it.connected }) vm.syncLibraries(auto = true) }
     val context = LocalContext.current
     var pickFor by remember { mutableStateOf<FreeGame?>(null) }
     val current = s.games.filter { it.kind == GameKind.FREE_TO_KEEP && it.store in s.settings.enabledStores && (s.settings.includeDlc || !it.isDlc) }
@@ -228,8 +230,11 @@ fun Launcher(nav: NavController, vm: AppViewModel) {
         }
         item {
             Section(stringResource(R.string.free_now)) {
+                if (syncing) CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
+                else if (s.accountList.any { it.connected }) TextButton({ vm.syncLibraries() }) { Text(stringResource(R.string.sync_libraries)) }
                 if (pending.isNotEmpty()) Button({ nav.navigate("claim") }) { Text(stringResource(R.string.claim_all_n, pending.size)) }
             }
+            if (syncing) Text(stringResource(R.string.syncing_libraries), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         if (current.isEmpty()) item {
             Card(colors = CardDefaults.cardColors(MaterialTheme.colorScheme.surface)) {
@@ -375,7 +380,7 @@ fun ClaimScreen(nav: NavController, vm: AppViewModel, key: String?) {
     var waitingUser by remember { mutableStateOf(false) }
     var resumeTick by remember { mutableIntStateOf(0) }
     val webs = remember { mutableMapOf<String, WebView>() }
-    DisposableEffect(Unit) { onDispose { webs.values.forEach { it.destroy() } } }
+    DisposableEffect(Unit) { onDispose { webs.values.forEach { it.destroy() }; vm.clearStale() } }
     val current = targets.getOrNull(idx)
     var webReady by remember { mutableStateOf<String?>(null) }
     var showPage by remember { mutableStateOf(false) }
@@ -410,6 +415,7 @@ fun ClaimScreen(nav: NavController, vm: AppViewModel, key: String?) {
             }) { Text(stringResource(R.string.diag_copy)) }
         }
         if (current == null) {
+            LaunchedEffect(Unit) { if (targets.isNotEmpty()) vm.syncLibraries() }
             Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(stringResource(if (targets.isEmpty()) R.string.nothing_to_claim else R.string.claim_finished), style = MaterialTheme.typography.headlineSmall)
                 results.forEach { (a, g, st) -> Row(verticalAlignment = Alignment.CenterVertically) { Column(Modifier.weight(1f)) { Text(g.title, maxLines = 1, overflow = TextOverflow.Ellipsis); Text(a.title(), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }; Pill(st.label(), st.color()) } }

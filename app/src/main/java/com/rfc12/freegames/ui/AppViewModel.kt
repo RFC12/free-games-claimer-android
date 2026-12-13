@@ -25,10 +25,42 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     val repo = Repo.get(app)
     val state: StateFlow<State> = repo.state.stateIn(viewModelScope, SharingStarted.Eagerly, State())
     val refreshing = MutableStateFlow(false)
+    val syncing = MutableStateFlow(false)
+    private var autoSynced = false
+
+    /**
+     * Reads every connected account's library status for the current free games (read-only,
+     * hidden WebViews) and updates Claimed / pending accordingly.
+     */
+    fun syncLibraries(auto: Boolean = false) = viewModelScope.launch {
+        if (syncing.value || (auto && autoSynced)) return@launch
+        autoSynced = true
+        syncing.value = true
+        val engine = com.rfc12.freegames.claim.ClaimEngine(getApplication())
+        val s = repo.current()
+        val games = Repo.pendingGames(s)
+        for (a in s.accountList.filter { it.connected }) {
+            val mine = games.filter { it.store == a.store }
+            if (mine.isEmpty()) continue
+            val web = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) { engine.newWebView(a.profile) }
+            try {
+                for (g in mine) {
+                    when (engine.checkOwned(web, g)) {
+                        "OWNED" -> if (!Repo.isDone(repo.current(), a, g)) repo.record(a, g, ClaimStatus.CLAIMED, "library")
+                        "NOT_OWNED" -> if (Repo.isDone(repo.current(), a, g)) repo.update { st -> st.copy(records = st.records - com.rfc12.freegames.model.recordKey(a.id, g.key)) }
+                        "LOGIN" -> repo.setAccount(a.copy(connected = false))
+                    }
+                }
+            } finally { kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) { web.destroy() } }
+        }
+        syncing.value = false
+    }
     val update = MutableStateFlow<UpdateResult?>(null)
     private var autoUpdateChecked = false
 
     /** Foreground refresh: same public sources as the background job. */
+    init { viewModelScope.launch { repo.update { Repo.clearStale(it) } } }
+
     fun refresh() = viewModelScope.launch {
         if (refreshing.value) return@launch
         refreshing.value = true
@@ -70,6 +102,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun skipVersion(v: String) { settings { it.copy(skippedVersion = v) }; update.value = null }
+
+    fun clearStale() = viewModelScope.launch { repo.update { Repo.clearStale(it) } }
 
     fun wipe() = viewModelScope.launch { repo.clearAll(); Scheduler.apply(getApplication(), repo.current().settings) }
 

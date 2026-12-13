@@ -1,5 +1,9 @@
 # Changelog
 
+## v0.5.0 — 2026-12-13
+- **Verificar bibliotecas**: la app revisa con cada cuenta, en segundo plano y sin pulsar nada, si la tienda ya muestra el juego «En la biblioteca», y marca Reclamado o pendiente. Se ejecuta al abrir la app, al terminar un reclamo y con el botón «Verificar bibliotecas». Si una sesión venció, la cuenta se marca para volver a conectarla.
+- Un reclamo interrumpido ya no se queda en «Reclamando».
+
 ## v0.4.2 — 2026-12-13
 - Epic: flujo completo confirmado con la secuencia real (Obtener → Agregar a la biblioteca → «Tu pago está en proceso» → «Es todo tuyo · Gracias por tu pedido»). La app espera mientras el pago se procesa sin volver a pulsar, y reconoce «Es todo tuyo» como reclamado.
 
