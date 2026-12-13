@@ -215,7 +215,7 @@ function visibleChallenge(doc){
          * the top frame). It presses the same buttons a user would (accept terms, add to library / place order)
          * and reports its state through the fgcBridge web-message listener. Never touches challenges.
          */
-        val EPIC_FRAME_SCRIPT = ""${'"'}
+        val EPIC_FRAME_SCRIPT = """
 (function(){
  if(window===window.top) return;
  var THANKS=/thanks for your order|it'?s all yours|gracias por tu (pedido|compra)|es todo tuyo|obrigado pel[oa] (seu pedido|compra)|(é|e) todo seu|merci pour (votre|ta) commande|tout est à (vous|toi)|ご注文ありがとう/i;
@@ -248,7 +248,7 @@ function visibleChallenge(doc){
   if(tok!=last || tok=='CLICKED'){ last=tok; send(tok); }
  },1500);
 })();
-""${'"'}
+"""
 
         /** Epic checkout frames live on these origins. */
         val EPIC_ORIGINS = setOf("https://store.epicgames.com", "https://www.epicgames.com", "https://*.epicgames.com")
