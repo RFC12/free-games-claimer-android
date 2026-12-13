@@ -560,17 +560,34 @@ fun Toggle(title: String, checked: Boolean, sub: String? = null, onChange: (Bool
 @Composable
 fun UpdateDialog(vm: AppViewModel) {
     val r by vm.update.collectAsStateWithLifecycle()
+    val st by com.rfc12.freegames.data.AppUpdater.state.collectAsStateWithLifecycle()
     val context = LocalContext.current
+    val scope = rememberCoroutineScope()
     when (val u = r) {
         is UpdateResult.Available -> AlertDialog(
-            onDismissRequest = { vm.update.value = null },
+            onDismissRequest = { if (st !is com.rfc12.freegames.data.UpdateState.Downloading && st !is com.rfc12.freegames.data.UpdateState.Installing) vm.update.value = null },
             title = { Text(stringResource(R.string.update_title)) },
-            text = { Column(Modifier.verticalScroll(rememberScrollState())) {
+            text = { Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(stringResource(R.string.update_body, u.info.version, BuildConfig.VERSION_NAME))
-                if (u.info.notes.isNotBlank()) Text(u.info.notes, style = MaterialTheme.typography.bodySmall)
+                when (val x = st) {
+                    is com.rfc12.freegames.data.UpdateState.Downloading -> { Text(stringResource(R.string.update_downloading, (x.progress * 100).toInt())); androidx.compose.material3.LinearProgressIndicator(progress = { x.progress }, modifier = Modifier.fillMaxWidth()) }
+                    com.rfc12.freegames.data.UpdateState.Installing -> { Text(stringResource(R.string.update_installing)); androidx.compose.material3.LinearProgressIndicator(Modifier.fillMaxWidth()) }
+                    com.rfc12.freegames.data.UpdateState.NeedsPermission -> Text(stringResource(R.string.update_permission), color = Palette.Warn)
+                    is com.rfc12.freegames.data.UpdateState.Error -> Text(stringResource(R.string.update_failed, x.reason), color = Palette.Error)
+                    else -> if (u.info.notes.isNotBlank()) Text(u.info.notes, style = MaterialTheme.typography.bodySmall)
+                }
             } },
-            confirmButton = { TextButton({ runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(u.info.downloadUrl))) }; vm.update.value = null }) { Text(stringResource(R.string.update_download)) } },
-            dismissButton = { Column {
+            confirmButton = {
+                when (st) {
+                    com.rfc12.freegames.data.UpdateState.NeedsPermission -> TextButton({
+                        runCatching { context.startActivity(com.rfc12.freegames.data.AppUpdater.permissionIntent(context)) }
+                        com.rfc12.freegames.data.AppUpdater.state.value = com.rfc12.freegames.data.UpdateState.Idle
+                    }) { Text(stringResource(R.string.update_allow)) }
+                    is com.rfc12.freegames.data.UpdateState.Downloading, com.rfc12.freegames.data.UpdateState.Installing -> Unit
+                    else -> TextButton({ scope.launch { com.rfc12.freegames.data.AppUpdater.downloadAndInstall(context.applicationContext, u.info.downloadUrl) } }) { Text(stringResource(R.string.update_install)) }
+                }
+            },
+            dismissButton = { if (st !is com.rfc12.freegames.data.UpdateState.Downloading && st !is com.rfc12.freegames.data.UpdateState.Installing) Column {
                 TextButton({ vm.update.value = null }) { Text(stringResource(R.string.update_later)) }
                 TextButton({ vm.skipVersion(u.info.version) }) { Text(stringResource(R.string.update_skip)) }
             } },

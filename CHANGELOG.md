@@ -1,5 +1,8 @@
 # Changelog
 
+## v0.3.0 — 2026-12-13
+- **Actualización dentro de la app**: «Instalar y reiniciar» descarga la nueva versión, verifica paquete, versión y firma, y la instala con el instalador de Android. Solo la primera vez Android pide permiso para instalar y confirmación; después (Android 12+) se actualiza sin pasos extra.
+
 ## v0.2.0 — 2026-12-13
 - **Multicuentas**: varias cuentas por tienda, cada una con su propio perfil aislado del navegador integrado (requiere Android System WebView 123+). La cuenta de la v0.1.0 se conserva.
 - **Reclamo manual y automático por cuenta**: botón Reclamar (por juego o todo) e interruptor «Auto» en cada cuenta para el segundo plano.

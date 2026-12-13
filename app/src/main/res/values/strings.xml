@@ -114,6 +114,14 @@
     <string name="remove">Remove</string>
     <string name="login_not_detected">No session detected yet. Finish signing in and tap Done again.</string>
     <string name="solve_and_wait">Complete it on the page below: the app continues by itself as soon as you\'re done.</string>
+    <string name="update_install">Install and restart</string>
+    <string name="update_downloading">Downloading… %1$d%%</string>
+    <string name="update_installing">Installing… the app will restart by itself.</string>
+    <string name="update_permission">First time only: allow this app to install updates, then come back.</string>
+    <string name="update_allow">Allow</string>
+    <string name="update_failed">Update failed (%1$s).</string>
+    <string name="updated_title">App updated</string>
+    <string name="updated_body">You now have version %1$s. Tap to open.</string>
     <plurals name="new_free_games">
         <item quantity="one">%1$d new free game</item>
         <item quantity="other">%1$d new free games</item>

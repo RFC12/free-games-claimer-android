@@ -113,6 +113,14 @@
     <string name="remove">Remover</string>
     <string name="login_not_detected">Sessão ainda não detectada. Termine o login e toque em Pronto de novo.</string>
     <string name="solve_and_wait">Resolva na página abaixo: o app continua sozinho assim que terminar.</string>
+    <string name="update_install">Instalar e reiniciar</string>
+    <string name="update_downloading">Baixando… %1$d%%</string>
+    <string name="update_installing">Instalando… o app vai reiniciar sozinho.</string>
+    <string name="update_permission">Só na primeira vez: permita que este app instale atualizações e volte aqui.</string>
+    <string name="update_allow">Permitir</string>
+    <string name="update_failed">Falha na atualização (%1$s).</string>
+    <string name="updated_title">App atualizado</string>
+    <string name="updated_body">Agora você tem a versão %1$s. Toque para abrir.</string>
     <plurals name="new_free_games">
         <item quantity="one">%1$d novo jogo grátis</item>
         <item quantity="other">%1$d novos jogos grátis</item>
