@@ -3,6 +3,14 @@
 App Android **no oficial** que detecta y reclama juegos gratis de **Epic Games**, **Steam** (juegos que se regalan para quedártelos) y **GOG**, inspirada en [vogler/free-games-claimer](https://github.com/vogler/free-games-claimer).
 Idiomas: Español · English · Português · Français · 日本語.
 
+## Capturas reales (emulador Pixel 6, datos en vivo)
+| Launcher | Gratis ahora | Steam | Ajustes | 日本語 |
+|---|---|---|---|---|
+| ![](docs/screenshots/01_launcher_en.png) | ![](docs/screenshots/02_free_games_es.png) | ![](docs/screenshots/03_more_es.png) | ![](docs/screenshots/05_settings_es.png) | ![](docs/screenshots/01_launcher_ja.png) |
+
+## Descargar
+Última versión en [Releases](https://github.com/RFC12/free-games-claimer-android/releases/latest) (`FreeGamesClaimer-vX.Y.Z.apk`, firmado). La app avisa cuando hay una nueva.
+
 ## Funciones
 - **Launcher** con tus cuentas conectadas (Epic, Steam, GOG), estado de sesión y nombre de usuario.
 - **Detección sin iniciar sesión** con fuentes públicas de cada tienda; muestra juegos gratis actuales y próximos (Epic), con imagen y tiempo restante.
