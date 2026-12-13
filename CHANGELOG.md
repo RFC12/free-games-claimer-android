@@ -1,5 +1,10 @@
 # Changelog
 
+## v0.5.3 — 2026-12-13
+- Epic: si su comprobación anti-bots rechaza el pedido automático («Se ha producido un error al intentar procesar tu solicitud»), la app deja de insistir, te muestra la página para que toques «Agregar a la biblioteca» y continúa sola en cuanto Epic confirma.
+- Epic: ya no se abre la página /purchase suelta (en la tienda nueva siempre fallaba); si el pago no aparece, se recarga la página del juego una vez.
+- Epic: la app usa el agente de usuario real de tu WebView en vez de hacerse pasar por Chrome de Windows.
+
 ## v0.5.2 — 2026-12-13
 - Epic (tienda nueva): la ventana «Esto es gratis. Agrégalo a tu biblioteca» ahora se pulsa sola.
 - Epic: el pago se abre en un marco de otro dominio que antes la app no podía leer (se quedaba en «Obtener» con un cuadro negro). Ahora la app inyecta su script también en ese marco: acepta los términos, pulsa «Agregar a la biblioteca» y avisa cuando termina.

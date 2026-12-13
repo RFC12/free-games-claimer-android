@@ -129,7 +129,7 @@
     <string name="adult_confirm_sub">Continuer automatiquement les avertissements de contenu adulte (ex. jeux 16+/18+). Sinon, l\'app te les montre.</string>
     <string name="diag_copy">Copier le diagnostic</string>
     <string name="diag_copied">Diagnostic copié : colle-le dans le chat d\'assistance.</string>
-    <string name="tk_fallback">nouvel essai via la page de paiement</string>
+    <string name="tk_fallback">rechargement de la page du jeu</string>
     <string name="birth_date">Ta date de naissance</string>
     <string name="birth_date_unset">Non définie : les boutiques qui demandent ton âge te la demanderont.</string>
     <string name="birth_date_sub">Sert uniquement à répondre aux vérifications d\'âge des boutiques (comme le remplissage automatique du navigateur). Stockée seulement sur ce téléphone.</string>
@@ -138,6 +138,7 @@
     <string name="syncing_libraries">Vérification de chaque compte pour les jeux déjà possédés…</string>
     <string name="tk_error">erreur du script : %1$s</string>
     <string name="age_needs_birthdate">Epic demande ta date de naissance. Définis-la une fois dans Réglages › Boutiques et l\'app répondra seule pour tous tes comptes.</string>
+    <string name="tk_confirm">Epic demande ta confirmation : touche « Ajouter à la bibliothèque » et l\'app continue seule</string>
     <plurals name="new_free_games">
         <item quantity="one">%1$d nouveau jeu gratuit</item>
         <item quantity="other">%1$d nouveaux jeux gratuits</item>

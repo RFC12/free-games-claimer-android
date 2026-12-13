@@ -434,7 +434,7 @@ fun ClaimScreen(nav: NavController, vm: AppViewModel, key: String?) {
                 }
                 Text(stringResource(R.string.step_x, tokenLabel(token)), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 if (token == "AGE" && s.settings.birthDate.isBlank()) Text(stringResource(R.string.age_needs_birthdate), style = MaterialTheme.typography.bodySmall, color = Palette.Warn, modifier = Modifier.padding(vertical = 4.dp))
-                if (!waitingUser && token in setOf("CAPTCHA", "LOGIN", "AGE")) Text(stringResource(R.string.solve_and_wait), style = MaterialTheme.typography.bodySmall, color = Palette.Warn, modifier = Modifier.padding(vertical = 4.dp))
+                if (!waitingUser && token in setOf("CAPTCHA", "LOGIN", "AGE", "CONFIRM")) Text(stringResource(R.string.solve_and_wait), style = MaterialTheme.typography.bodySmall, color = Palette.Warn, modifier = Modifier.padding(vertical = 4.dp))
                 if (waitingUser) {
                     val st = s.records[com.rfc12.freegames.model.recordKey(a.id, g.key)]
                     Card(colors = CardDefaults.cardColors(Palette.Warn.copy(alpha = .14f)), modifier = Modifier.padding(vertical = 8.dp)) {
@@ -448,7 +448,7 @@ fun ClaimScreen(nav: NavController, vm: AppViewModel, key: String?) {
                     }
                 }
             }
-            val needsYou = waitingUser || token in setOf("CAPTCHA", "LOGIN", "AGE")
+            val needsYou = waitingUser || token in setOf("CAPTCHA", "LOGIN", "AGE", "CONFIRM")
             Row(Modifier.padding(horizontal = 14.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text(stringResource(R.string.queue), Modifier.weight(1f), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 if (!needsYou) TextButton({ showPage = !showPage }) { Text(stringResource(if (showPage) R.string.hide_page else R.string.show_page)) }
@@ -488,7 +488,7 @@ fun tokenLabelRaw(t: String) = t.ifBlank { "WAIT" }
 @Composable
 fun tokenLabel(t: String): String = if (t.startsWith("ERR:")) stringResource(R.string.tk_error, t.removePrefix("ERR:").take(80)) else stringResource(when (t) {
     "FALLBACK" -> R.string.tk_fallback
-    "CLICKED", "PROCESSING" -> R.string.tk_clicked; "LOGIN" -> R.string.tk_login; "CAPTCHA" -> R.string.tk_captcha; "OWNED" -> R.string.tk_owned
+    "CLICKED", "PROCESSING" -> R.string.tk_clicked; "LOGIN" -> R.string.tk_login; "CAPTCHA" -> R.string.tk_captcha; "CONFIRM" -> R.string.tk_confirm; "OWNED" -> R.string.tk_owned
     "DONE" -> R.string.tk_done; "AGE" -> R.string.tk_age; "NONE" -> R.string.tk_none; else -> R.string.tk_wait
 })
 

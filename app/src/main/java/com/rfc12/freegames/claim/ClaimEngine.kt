@@ -77,6 +77,9 @@ class ClaimEngine(private val context: Context) {
  var PROC=/your payment is (processing|being processed)|tu pago está en proceso|seu pagamento está (em processamento|sendo processado)|votre paiement est en cours|支払い.*処理中/i;
  if(THANKS.test(T)) return 'DONE';
  if(PROC.test(T)) return 'PROCESSING';
+ // Epic refused the automated order (its own anti-bot check). Stop clicking and hand over to the user.
+ var EERR=/se ha producido un error al intentar procesar|an error (has )?occurred while (trying to )?process|ocorreu um erro ao (tentar )?processar|une erreur (s'est produite|est survenue) lors du traitement|リクエストの処理中にエラー/i;
+ if(EERR.test(T) || window.__fgcStop){ window.__fgcStop=true; return 'CONFIRM'; }
  // 1) Checkout frame (same origin) or purchase page as top document.
  var fr=document.querySelector('#webPurchaseContainer iframe') || [].slice.call(document.querySelectorAll('iframe')).find(function(f){var s=(f.src||'').toLowerCase(); return s.indexOf('captcha')<0 && /purchase|checkout|payment/.test(s);}), d=null;
  try{ d=fr?(fr.contentDocument||fr.contentWindow.document):(location.pathname.indexOf('/purchase')>=0?document:null);}catch(e){d=null;}
@@ -84,6 +87,7 @@ class ClaimEngine(private val context: Context) {
    var t=d.body.innerText||'';
    if(THANKS.test(t)) return 'DONE';
    if(PROC.test(t)) return 'PROCESSING';
+   if(EERR.test(t)){ window.__fgcStop=true; return 'CONFIRM'; }
    if(/unavailable in your region|no disponible en tu región|indisponível na sua região|indisponible dans votre région/i.test(t)) return 'REGION';
    if(d.querySelector('.payment-pin-code')) return 'PIN';
    var acc=find(d,/^(i accept|i agree|acepto|aceptar|estoy de acuerdo|aceito|concordo|j'accepte|同意する)$/i); if(acc){clk(acc);return 'CLICKED';}
@@ -226,7 +230,8 @@ function visibleChallenge(doc){
  function btns(){return [].slice.call(document.querySelectorAll('button,a[role="button"]')).filter(function(x){return !x.disabled && x.getAttribute('aria-disabled')!='true' && vis(x)});}
  function clk(x){x.dispatchEvent(new MouseEvent('mousedown',{bubbles:true}));x.dispatchEvent(new MouseEvent('mouseup',{bubbles:true}));x.click();}
  function send(t){ try{ if(window.fgcBridge) fgcBridge.postMessage(t); }catch(e){} }
- var last='', clicked=0, n=0;
+ var EERR=/se ha producido un error al intentar procesar|an error (has )?occurred while (trying to )?process|ocorreu um erro ao (tentar )?processar|une erreur (s'est produite|est survenue) lors du traitement|リクエストの処理中にエラー/i;
+ var last='', clicked=0, n=0, stopped=false;
  var timer=setInterval(function(){
   if(++n>200){clearInterval(timer);return;}
   if(!document.body) return;
@@ -234,6 +239,7 @@ function visibleChallenge(doc){
   var tok='WAIT';
   if(THANKS.test(T)) tok='DONE';
   else if(PROC.test(T)) tok='PROCESSING';
+  else if(stopped || EERR.test(T)){ stopped=true; tok='CONFIRM'; }
   else if(/unavailable in your region|no disponible en tu región|indisponível na sua região|indisponible dans votre région/i.test(T)) tok='REGION';
   else if(document.querySelector('.payment-pin-code')) tok='PIN';
   else {
@@ -303,6 +309,7 @@ function visibleChallenge(doc){
                 last == "CAPTCHA" -> Outcome(ClaimStatus.NEEDS_USER, "captcha")
                 last == "AGE" -> Outcome(ClaimStatus.NEEDS_USER, "age")
                 last == "PIN" -> Outcome(ClaimStatus.NEEDS_USER, "pin")
+                last == "CONFIRM" -> Outcome(ClaimStatus.NEEDS_USER, "confirm")
                 last == "NONE" -> Outcome(ClaimStatus.FAILED, "no_giveaway")
                 timedOut && "CLICKED" in tokens -> Outcome(ClaimStatus.NEEDS_USER, "unconfirmed")
                 else -> Outcome(ClaimStatus.FAILED, "timeout")
@@ -338,7 +345,7 @@ function visibleChallenge(doc){
     suspend fun claim(web: WebView, game: FreeGame, timeoutMs: Long = 75_000, reload: Boolean = true, interactive: Boolean = false, userWaitMs: Long = 240_000, adult: Boolean = false, birthDate: String = "", profile: String = Account.DEFAULT_PROFILE, onProgress: (String) -> Unit = {}): Outcome {
         if (reload) {
             withContext(Dispatchers.Main) {
-                web.settings.userAgentString = if (game.store == Store.EPIC) DESKTOP_UA else null
+                web.settings.userAgentString = null
                 // Same cookie Epic stores after an adult answers its age check; only for users whose saved birth date is 18+.
                 if (game.store == Store.EPIC && adult) {
                     cookies(profile).setCookie("https://store.epicgames.com", "HasAcceptedAgeGates=USK:9007199254740991,general:18,EPIC SUGGESTED RATING:18; Path=/; Max-Age=31536000")
@@ -368,15 +375,15 @@ function visibleChallenge(doc){
             tokens += tok; onProgress(if (lastError.isNotEmpty() && tok == "WAIT") lastError else tok)
             when (tok) {
                 "REGION" -> return Outcome(ClaimStatus.FAILED, "region")
-                "CAPTCHA", "LOGIN", "AGE", "PIN" -> if (interactive) { deadline = maxOf(deadline, System.currentTimeMillis() + userWaitMs); continue } else return interpret(tokens, false)
+                "CAPTCHA", "LOGIN", "AGE", "PIN", "CONFIRM" -> if (interactive) { deadline = maxOf(deadline, System.currentTimeMillis() + userWaitMs); continue } else return interpret(tokens, false)
                 "DONE", "OWNED", "NONE" -> return interpret(tokens, false)
                 "CLICKED" -> { clicks++; lastActive = System.currentTimeMillis(); if (clicks > 12) break }
                 // Epic "Your payment is processing": never click again, just give it time.
                 "PROCESSING" -> { lastActive = System.currentTimeMillis(); deadline = maxOf(deadline, System.currentTimeMillis() + 45_000) }
-                "WAIT" -> if (game.store == Store.EPIC && !usedFallback && System.currentTimeMillis() - lastActive > 25_000 && startUrl(game) != game.claimUrl) {
-                    // Checkout did not render inside the product page: try the purchase page directly.
+                "WAIT" -> if (game.store == Store.EPIC && !usedFallback && System.currentTimeMillis() - lastActive > 25_000 ) {
+                    // Checkout never appeared: reload the product page once (the bare /purchase page fails in the new store).
                     usedFallback = true; lastActive = System.currentTimeMillis(); onProgress("FALLBACK")
-                    load(web, game.claimUrl + "#/purchase/payment-methods")
+                    load(web, startUrl(game))
                 }
             }
         }
@@ -388,7 +395,7 @@ function visibleChallenge(doc){
      * store shows it as owned. Never clicks anything. Returns OWNED, NOT_OWNED, LOGIN or UNKNOWN.
      */
     suspend fun checkOwned(web: WebView, game: FreeGame, timeoutMs: Long = 25_000): String {
-        withContext(Dispatchers.Main) { web.settings.userAgentString = if (game.store == Store.EPIC) DESKTOP_UA else null }
+        withContext(Dispatchers.Main) { web.settings.userAgentString = null }
         load(web, if (game.store == Store.GOG) game.pageUrl else startUrl(game))
         val start = System.currentTimeMillis()
         while (System.currentTimeMillis() - start < timeoutMs) {

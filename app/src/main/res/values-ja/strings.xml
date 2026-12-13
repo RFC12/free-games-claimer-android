@@ -129,7 +129,7 @@
     <string name="adult_confirm_sub">成人向けコンテンツの注意（16+/18+など）を自動で続行します。オフの場合は表示されます。</string>
     <string name="diag_copy">診断をコピー</string>
     <string name="diag_copied">診断をコピーしました。サポートに貼り付けてください。</string>
-    <string name="tk_fallback">支払いページで再試行中</string>
+    <string name="tk_fallback">ゲームページを再読み込み中</string>
     <string name="birth_date">生年月日</string>
     <string name="birth_date_unset">未設定：年齢確認があるストアでは入力を求められます。</string>
     <string name="birth_date_sub">ストアの年齢確認への回答にのみ使用（ブラウザの自動入力と同様）。この端末にのみ保存されます。</string>
@@ -138,6 +138,7 @@
     <string name="syncing_libraries">各アカウントで所有状況を確認中…</string>
     <string name="tk_error">スクリプトエラー：%1$s</string>
     <string name="age_needs_birthdate">Epicが生年月日を求めています。設定 › ストアで一度設定すれば、すべてのアカウントで自動入力します。</string>
+    <string name="tk_confirm">Epicが確認を求めています：「ライブラリに追加」をタップすると自動で続行します</string>
     <plurals name="new_free_games">
         <item quantity="other">新しい無料ゲーム%1$d件</item>
     </plurals>

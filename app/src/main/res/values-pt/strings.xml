@@ -129,7 +129,7 @@
     <string name="adult_confirm_sub">Continuar automaticamente os avisos de conteúdo adulto (ex.: jogos 16+/18+). Se desativado, o app mostra para você.</string>
     <string name="diag_copy">Copiar diagnóstico</string>
     <string name="diag_copied">Diagnóstico copiado: cole no chat de suporte.</string>
-    <string name="tk_fallback">tentando de novo pela página de pagamento</string>
+    <string name="tk_fallback">recarregando a página do jogo</string>
     <string name="birth_date">Sua data de nascimento</string>
     <string name="birth_date_unset">Não definida: lojas que pedirem sua idade vão perguntar a você.</string>
     <string name="birth_date_sub">Usada só para responder às verificações de idade das lojas (como o preenchimento automático do navegador). Fica só neste celular.</string>
@@ -138,6 +138,7 @@
     <string name="syncing_libraries">Verificando em cada conta se você já tem estes jogos…</string>
     <string name="tk_error">erro do script: %1$s</string>
     <string name="age_needs_birthdate">A Epic pede sua data de nascimento. Defina uma vez em Ajustes › Lojas e o app responde sozinho em todas as contas.</string>
+    <string name="tk_confirm">A Epic pede que você confirme: toque em «Adicionar à biblioteca» e o app continua sozinho</string>
     <plurals name="new_free_games">
         <item quantity="one">%1$d novo jogo grátis</item>
         <item quantity="other">%1$d novos jogos grátis</item>

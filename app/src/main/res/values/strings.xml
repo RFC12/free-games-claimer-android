@@ -130,7 +130,7 @@
     <string name="adult_confirm_sub">Automatically continue mature-content notices (e.g. 16+/18+ games). If off, the app shows them to you.</string>
     <string name="diag_copy">Copy diagnostics</string>
     <string name="diag_copied">Diagnostics copied: paste it in the support chat.</string>
-    <string name="tk_fallback">retrying via the checkout page</string>
+    <string name="tk_fallback">reloading the game page</string>
     <string name="birth_date">Your date of birth</string>
     <string name="birth_date_unset">Not set: stores that ask your age will ask you.</string>
     <string name="birth_date_sub">Only used to answer the stores\' age checks (like browser autofill). Stored only on this phone.</string>
@@ -139,6 +139,7 @@
     <string name="syncing_libraries">Checking each account for games you already own…</string>
     <string name="tk_error">script error: %1$s</string>
     <string name="age_needs_birthdate">Epic asks for your date of birth. Set it once in Settings › Stores and the app will answer it for all your accounts.</string>
+    <string name="tk_confirm">Epic wants you to confirm: tap “Add to library” and the app continues on its own</string>
     <plurals name="new_free_games">
         <item quantity="one">%1$d new free game</item>
         <item quantity="other">%1$d new free games</item>
