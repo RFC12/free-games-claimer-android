@@ -1,5 +1,8 @@
 # Changelog
 
+## v0.4.2 — 2026-12-13
+- Epic: flujo completo confirmado con la secuencia real (Obtener → Agregar a la biblioteca → «Tu pago está en proceso» → «Es todo tuyo · Gracias por tu pedido»). La app espera mientras el pago se procesa sin volver a pulsar, y reconoce «Es todo tuyo» como reclamado.
+
 ## v0.4.1 — 2026-12-13
 - Epic: pulsa el nuevo botón final «Añadir a la biblioteca» (antes «Realizar pedido»).
 - Corregido otro falso «captcha»: el reto oculto de hCaptcha que Epic precarga ya no detiene el reclamo; solo cuenta un reto grande, en pantalla y visible, y solo después de pulsar el botón.

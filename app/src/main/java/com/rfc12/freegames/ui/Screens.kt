@@ -481,7 +481,7 @@ fun tokenLabelRaw(t: String) = t.ifBlank { "WAIT" }
 @Composable
 fun tokenLabel(t: String) = stringResource(when (t) {
     "FALLBACK" -> R.string.tk_fallback
-    "CLICKED" -> R.string.tk_clicked; "LOGIN" -> R.string.tk_login; "CAPTCHA" -> R.string.tk_captcha; "OWNED" -> R.string.tk_owned
+    "CLICKED", "PROCESSING" -> R.string.tk_clicked; "LOGIN" -> R.string.tk_login; "CAPTCHA" -> R.string.tk_captcha; "OWNED" -> R.string.tk_owned
     "DONE" -> R.string.tk_done; "AGE" -> R.string.tk_age; "NONE" -> R.string.tk_none; else -> R.string.tk_wait
 })
 

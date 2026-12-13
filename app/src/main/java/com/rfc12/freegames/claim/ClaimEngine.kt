@@ -68,14 +68,17 @@ class ClaimEngine(private val context: Context) {
  function btns(d){return [].slice.call(d.querySelectorAll('button,a[role="button"]')).filter(function(x){return !x.disabled && x.getAttribute('aria-disabled')!='true' && vis(x)});}
  function find(d,re){return btns(d).find(function(x){return re.test((x.innerText||'').trim())});}
  function clk(x){x.dispatchEvent(new MouseEvent('mousedown',{bubbles:true}));x.dispatchEvent(new MouseEvent('mouseup',{bubbles:true}));x.click();}
- var THANKS=/thanks for your order|gracias por tu (pedido|compra)|obrigado pel[oa] (seu pedido|compra)|merci pour (votre|ta) commande|ご注文ありがとう/i;
+ var THANKS=/thanks for your order|it'?s all yours|gracias por tu (pedido|compra)|es todo tuyo|obrigado pel[oa] (seu pedido|compra)|(é|e) todo seu|merci pour (votre|ta) commande|tout est à (vous|toi)|ご注文ありがとう/i;
+ var PROC=/your payment is (processing|being processed)|tu pago está en proceso|seu pagamento está (em processamento|sendo processado)|votre paiement est en cours|支払い.*処理中/i;
  if(THANKS.test(T)) return 'DONE';
+ if(PROC.test(T)) return 'PROCESSING';
  // 1) Checkout frame (same origin) or purchase page as top document.
  var fr=document.querySelector('#webPurchaseContainer iframe'), d=null;
  try{ d=fr?(fr.contentDocument||fr.contentWindow.document):(location.pathname.indexOf('/purchase')>=0?document:null);}catch(e){d=null;}
  if(d && d.body && (d.body.innerText||'').trim().length>0){
    var t=d.body.innerText||'';
    if(THANKS.test(t)) return 'DONE';
+   if(PROC.test(t)) return 'PROCESSING';
    if(/unavailable in your region|no disponible en tu región|indisponível na sua região|indisponible dans votre région/i.test(t)) return 'REGION';
    if(d.querySelector('.payment-pin-code')) return 'PIN';
    var acc=find(d,/^(i accept|i agree|acepto|aceptar|estoy de acuerdo|aceito|concordo|j'accepte|同意する)$/i); if(acc){clk(acc);return 'CLICKED';}
@@ -282,6 +285,8 @@ function visibleChallenge(doc){
                 "CAPTCHA", "LOGIN", "AGE", "PIN" -> if (interactive) { deadline = maxOf(deadline, System.currentTimeMillis() + userWaitMs); continue } else return interpret(tokens, false)
                 "DONE", "OWNED", "NONE" -> return interpret(tokens, false)
                 "CLICKED" -> { clicks++; lastActive = System.currentTimeMillis(); if (clicks > 12) break }
+                // Epic "Your payment is processing": never click again, just give it time.
+                "PROCESSING" -> { lastActive = System.currentTimeMillis(); deadline = maxOf(deadline, System.currentTimeMillis() + 45_000) }
                 "WAIT" -> if (game.store == Store.EPIC && !usedFallback && System.currentTimeMillis() - lastActive > 25_000 && startUrl(game) != game.claimUrl) {
                     // Checkout did not render inside the product page: try the purchase page directly.
                     usedFallback = true; lastActive = System.currentTimeMillis(); onProgress("FALLBACK")
