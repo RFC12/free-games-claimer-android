@@ -32,6 +32,8 @@ data class Settings(
     val autoClaim: Boolean = false,
     val notify: Boolean = true,
     val includeDlc: Boolean = true,
+    /** User confirmed being an adult: content-rating notices are continued automatically. */
+    val adultConfirmed: Boolean = false,
     val browserPackage: String? = null,
     val country: String = Locale.getDefault().country.ifBlank { "US" },
     val checkUpdates: Boolean = true,

@@ -83,6 +83,15 @@ class ClaimEngine(private val context: Context) {
  }
  if(THANKS.test(T)) return 'DONE';
  var ag=find(document,AGREE); if(ag){ag.click();return 'CLICKED';}
+ // Cookie banner: keep only essential cookies.
+ var ck=find(document,/^(reject (all|optional).*|rechazar.*|recusar.*|refuser.*|tout refuser|拒否.*|only (essential|necessary).*|solo (esenciales|necesarias).*)$/i);
+ if(ck && /cookie/i.test(T)){ck.click();return 'CLICKED';}
+ // Content-rating notice ("may not be suitable…"): continue only if the user confirmed being an adult.
+ var dlg=[].slice.call(document.querySelectorAll('[role="dialog"],[aria-modal="true"]')).find(function(x){return x.offsetParent!==null||getComputedStyle(x).position=='fixed'});
+ if(dlg && /mature|madur|adult|edad|age|idade|âge|年齢|content|contenido|conteúdo|contenu/i.test(dlg.innerText||'')){
+   var go=find(dlg,/^(continue|continuar|continuer|prosseguir|続行|続ける|sí|yes|oui|sim)$/i);
+   if(go){ if(ADULT){go.click();return 'CLICKED';} return 'AGE'; }
+ }
  var cta=document.querySelector('[data-testid="purchase-cta-button"]');
  if(cta){
    var c=(cta.innerText||'').trim();
@@ -151,11 +160,21 @@ function visibleChallenge(doc){
         /** Epic: product page (checkout opens inside it). Others: the claim URL. */
         fun startUrl(g: FreeGame): String = if (g.store == Store.EPIC && "/p/" in g.pageUrl) g.pageUrl else g.claimUrl
 
-        fun scriptFor(store: Store) = when (store) {
-            Store.EPIC -> EPIC_SCRIPT.replaceFirst("(function(){", "(function(){" + VISIBLE_CHALLENGE)
+        fun scriptFor(store: Store, adult: Boolean = false) = when (store) {
+            Store.EPIC -> EPIC_SCRIPT.replaceFirst("(function(){", "(function(){var ADULT=$adult;" + VISIBLE_CHALLENGE)
             Store.STEAM -> STEAM_SCRIPT
             Store.GOG -> GOG_SCRIPT
         }
+
+        val DIAG_SCRIPT = """
+(function(){
+ function lab(d){return [].slice.call(d.querySelectorAll('button,a[role="button"]')).filter(function(x){return x.offsetParent!==null}).slice(0,25).map(function(x){return (x.innerText||'').trim().slice(0,30)+(x.disabled?'(off)':'')}).filter(Boolean).join(' | ');}
+ var o=['url: '+location.origin+location.pathname,'buttons: '+lab(document)];
+ var c=document.querySelector('[data-testid="purchase-cta-button"]'); o.push('cta: '+(c?((c.innerText||'').trim()+(c.disabled?' (off)':'')):'none'));
+ [].slice.call(document.querySelectorAll('[role="dialog"],[aria-modal="true"]')).slice(0,3).forEach(function(d){o.push('dialog: '+(d.innerText||'').trim().slice(0,140).replace(/\s+/g,' '));});
+ [].slice.call(document.querySelectorAll('iframe')).slice(0,6).forEach(function(f){var r=f.getBoundingClientRect(),inner='';try{var d=f.contentDocument;if(d&&d.body)inner=' buttons: '+lab(d)+' text: '+(d.body.innerText||'').trim().slice(0,120).replace(/\s+/g,' ');}catch(e){inner=' (cross-origin)';}o.push('iframe '+(f.id||'')+' '+(f.src||'').split('?')[0]+' '+Math.round(r.width)+'x'+Math.round(r.height)+inner);});
+ return o.join('\n');
+})()""".trimIndent()
 
         /** Maps a sequence of script tokens to a final status. Pure, unit tested. */
         fun interpret(tokens: List<String>, timedOut: Boolean): Outcome {
@@ -198,13 +217,14 @@ function visibleChallenge(doc){
      * [interactive]: the page is on screen, so when a visible challenge or sign-in appears the
      * engine keeps waiting (up to [userWaitMs]) for the user to complete it, then continues alone.
      */
-    suspend fun claim(web: WebView, game: FreeGame, timeoutMs: Long = 75_000, reload: Boolean = true, interactive: Boolean = false, userWaitMs: Long = 240_000, onProgress: (String) -> Unit = {}): Outcome {
+    suspend fun claim(web: WebView, game: FreeGame, timeoutMs: Long = 75_000, reload: Boolean = true, interactive: Boolean = false, userWaitMs: Long = 240_000, adult: Boolean = false, onProgress: (String) -> Unit = {}): Outcome {
         if (reload) {
             withContext(Dispatchers.Main) { web.settings.userAgentString = if (game.store == Store.EPIC) DESKTOP_UA else null }
             load(web, startUrl(game)) // heavy pages may keep loading; polling decides the outcome
         }
         val tokens = mutableListOf<String>()
-        val script = scriptFor(game.store)
+        val script = scriptFor(game.store, adult)
+        var lastActive = System.currentTimeMillis(); var usedFallback = false
         val start = System.currentTimeMillis()
         var clicks = 0
         var deadline = start + timeoutMs
@@ -215,11 +235,19 @@ function visibleChallenge(doc){
             when (tok) {
                 "CAPTCHA", "LOGIN", "AGE" -> if (interactive) { deadline = maxOf(deadline, System.currentTimeMillis() + userWaitMs); continue } else return interpret(tokens, false)
                 "DONE", "OWNED", "NONE" -> return interpret(tokens, false)
-                "CLICKED" -> { clicks++; if (clicks > 10) break }
+                "CLICKED" -> { clicks++; lastActive = System.currentTimeMillis(); if (clicks > 12) break }
+                "WAIT" -> if (game.store == Store.EPIC && !usedFallback && System.currentTimeMillis() - lastActive > 25_000 && startUrl(game) != game.claimUrl) {
+                    // Checkout did not render inside the product page: try the purchase page directly.
+                    usedFallback = true; lastActive = System.currentTimeMillis(); onProgress("FALLBACK")
+                    load(web, game.claimUrl + "#/purchase/payment-methods")
+                }
             }
         }
         return interpret(tokens, true)
     }
+
+    /** Short, shareable page report (button labels, dialogs, frames) for debugging a stuck claim. No passwords or cookies. */
+    suspend fun diagnose(web: WebView): String = eval(web, DIAG_SCRIPT).replace("\\n", "\n").replace("\\\"", "\"")
 
     /** Opens the store account page: a redirect to sign-in means there is no session. */
     suspend fun checkAccount(web: WebView, account: Account): Account {

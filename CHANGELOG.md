@@ -1,5 +1,9 @@
 # Changelog
 
+## v0.3.2 — 2026-12-13
+- Epic: cierra el aviso de cookies (solo esenciales), continúa avisos de contenido +16/+18 si confirmas en Ajustes que eres mayor de edad, y reintenta por la página de pago si la ventana de pago queda vacía.
+- Botón «Copiar diagnóstico» en la pantalla de reclamo para reportar atascos.
+
 ## v0.3.1 — 2026-12-13
 - **Epic**: el reclamo ya no se queda en «cargando página»: se abre la página del juego, se pulsa Obtener y luego Realizar pedido dentro de su ventana de pago (vista de escritorio).
 - **Reclamo más cómodo**: lista de progreso por cuenta y juego; la página solo se muestra si necesitas actuar (o con «Ver página»). Varias cuentas se procesan seguidas, cada una en su biblioteca.

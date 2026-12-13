@@ -126,6 +126,11 @@
     <string name="queued">Queued</string>
     <string name="show_page">Show page</string>
     <string name="hide_page">Hide page</string>
+    <string name="adult_confirm">I\'m an adult</string>
+    <string name="adult_confirm_sub">Automatically continue mature-content notices (e.g. 16+/18+ games). If off, the app shows them to you.</string>
+    <string name="diag_copy">Copy diagnostics</string>
+    <string name="diag_copied">Diagnostics copied: paste it in the support chat.</string>
+    <string name="tk_fallback">retrying via the checkout page</string>
     <plurals name="new_free_games">
         <item quantity="one">%1$d new free game</item>
         <item quantity="other">%1$d new free games</item>

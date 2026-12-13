@@ -125,6 +125,11 @@
     <string name="queued">Na fila</string>
     <string name="show_page">Ver página</string>
     <string name="hide_page">Ocultar página</string>
+    <string name="adult_confirm">Sou maior de idade</string>
+    <string name="adult_confirm_sub">Continuar automaticamente os avisos de conteúdo adulto (ex.: jogos 16+/18+). Se desativado, o app mostra para você.</string>
+    <string name="diag_copy">Copiar diagnóstico</string>
+    <string name="diag_copied">Diagnóstico copiado: cole no chat de suporte.</string>
+    <string name="tk_fallback">tentando de novo pela página de pagamento</string>
     <plurals name="new_free_games">
         <item quantity="one">%1$d novo jogo grátis</item>
         <item quantity="other">%1$d novos jogos grátis</item>

@@ -125,6 +125,11 @@
     <string name="queued">En cola</string>
     <string name="show_page">Ver página</string>
     <string name="hide_page">Ocultar página</string>
+    <string name="adult_confirm">Soy mayor de edad</string>
+    <string name="adult_confirm_sub">Continuar automáticamente los avisos de contenido para adultos (p. ej. juegos +16/+18). Si no lo activas, la app te los mostrará.</string>
+    <string name="diag_copy">Copiar diagnóstico</string>
+    <string name="diag_copied">Diagnóstico copiado: pégalo en el chat de soporte.</string>
+    <string name="tk_fallback">reintentando por la página de pago</string>
     <plurals name="new_free_games">
         <item quantity="one">%1$d juego gratis nuevo</item>
         <item quantity="other">%1$d juegos gratis nuevos</item>

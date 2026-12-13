@@ -385,7 +385,7 @@ fun ClaimScreen(nav: NavController, vm: AppViewModel, key: String?) {
         waitingUser = false
         vm.repo.record(a, g, ClaimStatus.CLAIMING)
         // Interactive: if the store shows a real challenge, wait for the user and continue automatically.
-        val out = engine.claim(w, g, reload = resumeTick == 0, interactive = true) { token = it }
+        val out = engine.claim(w, g, reload = resumeTick == 0, interactive = true, adult = vm.repo.current().settings.adultConfirmed) { token = it }
         vm.repo.record(a, g, out.status, out.detail)
         if (out.status == ClaimStatus.NEEDS_USER || out.status == ClaimStatus.NEEDS_LOGIN) { waitingUser = true; return@LaunchedEffect }
         results += Triple(a, g, out.status)
@@ -396,6 +396,17 @@ fun ClaimScreen(nav: NavController, vm: AppViewModel, key: String?) {
         Row(Modifier.fillMaxWidth().padding(6.dp), verticalAlignment = Alignment.CenterVertically) {
             IconButton({ nav.popBackStack() }) { Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.back)) }
             Text(stringResource(R.string.claiming_x_of_y, (idx + 1).coerceAtMost(targets.size), targets.size), Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
+            val scope = rememberCoroutineScope()
+            val copied = stringResource(R.string.diag_copied)
+            if (current != null) TextButton({
+                val w = webs[current.first.id] ?: return@TextButton
+                scope.launch {
+                    val text = "Free Games Claimer ${BuildConfig.VERSION_NAME} · ${current.second.store} · ${tokenLabelRaw(token)}\n" + engine.diagnose(w)
+                    val cm = context.getSystemService(android.content.ClipboardManager::class.java)
+                    cm.setPrimaryClip(android.content.ClipData.newPlainText("diagnostic", text))
+                    android.widget.Toast.makeText(context, copied, android.widget.Toast.LENGTH_SHORT).show()
+                }
+            }) { Text(stringResource(R.string.diag_copy)) }
         }
         if (current == null) {
             Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -464,8 +475,11 @@ fun ClaimScreen(nav: NavController, vm: AppViewModel, key: String?) {
     }
 }
 
+fun tokenLabelRaw(t: String) = t.ifBlank { "WAIT" }
+
 @Composable
 fun tokenLabel(t: String) = stringResource(when (t) {
+    "FALLBACK" -> R.string.tk_fallback
     "CLICKED" -> R.string.tk_clicked; "LOGIN" -> R.string.tk_login; "CAPTCHA" -> R.string.tk_captcha; "OWNED" -> R.string.tk_owned
     "DONE" -> R.string.tk_done; "AGE" -> R.string.tk_age; "NONE" -> R.string.tk_none; else -> R.string.tk_wait
 })
@@ -509,6 +523,7 @@ fun SettingsScreen(vm: AppViewModel) {
         Group(stringResource(R.string.stores)) {
             Store.entries.forEach { store -> Toggle(store.label(), store in st.enabledStores) { vm.storeEnabled(store, it) } }
             Toggle(stringResource(R.string.include_dlc), st.includeDlc) { v -> vm.settings { it.copy(includeDlc = v) } }
+            Toggle(stringResource(R.string.adult_confirm), st.adultConfirmed, stringResource(R.string.adult_confirm_sub)) { v -> vm.settings { it.copy(adultConfirmed = v) } }
         }
         Group(stringResource(R.string.background)) {
             Toggle(stringResource(R.string.auto_check), st.autoCheck, stringResource(R.string.auto_check_sub)) { v -> vm.settings { it.copy(autoCheck = v) } }
