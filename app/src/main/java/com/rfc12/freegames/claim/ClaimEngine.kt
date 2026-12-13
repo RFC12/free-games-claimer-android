@@ -78,11 +78,11 @@ class ClaimEngine(private val context: Context) {
    if(THANKS.test(t)) return 'DONE';
    if(/unavailable in your region|no disponible en tu región|indisponível na sua região|indisponible dans votre région/i.test(t)) return 'REGION';
    if(d.querySelector('.payment-pin-code')) return 'PIN';
-   var cap=d.querySelector('#h_captcha_challenge_checkout_free_prod iframe');
-   if((cap && vis(cap) && cap.getBoundingClientRect().height>100) || visibleChallenge(d)) return 'CAPTCHA';
    var acc=find(d,/^(i accept|i agree|acepto|aceptar|estoy de acuerdo|aceito|concordo|j'accepte|同意する)$/i); if(acc){clk(acc);return 'CLICKED';}
-   var po=btns(d).find(function(x){return /place order|realizar pedido|hacer pedido|finalizar pedido|fazer pedido|passer la commande|注文する/i.test(x.innerText) && !x.querySelector('.payment-loading--loading')});
-   if(po){ if(window.__fgcPO && Date.now()-window.__fgcPO<8000) return 'WAIT'; window.__fgcPO=Date.now(); clk(po); return 'CLICKED'; }
+   var po=btns(d).find(function(x){return /place order|realizar pedido|hacer pedido|finalizar pedido|fazer pedido|passer la commande|注文する|add to library|añadir a (la|tu) biblioteca|agregar a (la|tu) biblioteca|adicionar à biblioteca|ajouter à la bibliothèque|ライブラリに追加/i.test(x.innerText) && !x.querySelector('.payment-loading--loading')});
+   if(po && (!window.__fgcPO || Date.now()-window.__fgcPO>=8000)){ window.__fgcPO=Date.now(); clk(po); return 'CLICKED'; }
+   // Only after pressing the button: a real challenge that is actually on screen.
+   if(window.__fgcPO && visibleChallenge(d)) return 'CAPTCHA';
    return 'WAIT';
  }
  // 2) End User License Agreement (first time only).
@@ -143,6 +143,23 @@ class ClaimEngine(private val context: Context) {
          * captcha on every checkout that usually passes on its own; that must not stop the flow.
          */
         private val VISIBLE_CHALLENGE = """
+function visibleChallenge(doc){
+ var d=doc||document, w=(d.defaultView||window);
+ var fs=[].slice.call(d.querySelectorAll('iframe'));
+ for(var i=0;i<fs.length;i++){
+  var f=fs[i], s=((f.src||'')+' '+(f.title||'')).toLowerCase();
+  if(s.indexOf('captcha')<0) continue;
+  if(s.indexOf('frame=checkbox-invisible')>=0) continue;
+  var r=f.getBoundingClientRect();
+  // A shown challenge is large and inside the viewport; the preloaded one is tiny or parked off-screen.
+  if(r.width<200 || r.height<250) continue;
+  if(r.bottom<=0 || r.right<=0 || r.top>=w.innerHeight || r.left>=w.innerWidth) continue;
+  var hidden=false, e=f;
+  while(e && e.nodeType===1){ var cs=w.getComputedStyle(e); if(cs.visibility=='hidden'||cs.display=='none'||parseFloat(cs.opacity||'1')<0.1){hidden=true;break;} e=e.parentElement; }
+  if(!hidden) return true;
+ }
+ return false;
+}"""
 function visibleChallenge(doc){
  var fs=[].slice.call((doc||document).querySelectorAll('iframe'));
  for(var i=0;i<fs.length;i++){
