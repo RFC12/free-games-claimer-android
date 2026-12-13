@@ -1,5 +1,9 @@
 # Changelog
 
+## v0.3.1 — 2026-12-13
+- **Epic**: el reclamo ya no se queda en «cargando página»: se abre la página del juego, se pulsa Obtener y luego Realizar pedido dentro de su ventana de pago (vista de escritorio).
+- **Reclamo más cómodo**: lista de progreso por cuenta y juego; la página solo se muestra si necesitas actuar (o con «Ver página»). Varias cuentas se procesan seguidas, cada una en su biblioteca.
+
 ## v0.3.0 — 2026-12-13
 - **Actualización dentro de la app**: «Instalar y reiniciar» descarga la nueva versión, verifica paquete, versión y firma, y la instala con el instalador de Android. Solo la primera vez Android pide permiso para instalar y confirmación; después (Android 12+) se actualiza sin pasos extra.
 

@@ -122,6 +122,10 @@
     <string name="update_failed">Update failed (%1$s).</string>
     <string name="updated_title">App updated</string>
     <string name="updated_body">You now have version %1$s. Tap to open.</string>
+    <string name="queue">Claim queue</string>
+    <string name="queued">Queued</string>
+    <string name="show_page">Show page</string>
+    <string name="hide_page">Hide page</string>
     <plurals name="new_free_games">
         <item quantity="one">%1$d new free game</item>
         <item quantity="other">%1$d new free games</item>

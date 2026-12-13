@@ -55,18 +55,41 @@ class ClaimEngine(private val context: Context) {
         }
 
         // Each script returns one token: LOGIN, CAPTCHA, AGE, OWNED, DONE, CLICKED, NONE, WAIT.
+        /**
+         * Epic: the checkout only renders inside the product page (iframe #webPurchaseContainer,
+         * same origin), so we open the product page, press Get, then Place Order inside that frame.
+         * Also works when the purchase page is the top document.
+         */
         val EPIC_SCRIPT = """
 (function(){
- var t=document.body?document.body.innerText:'';
  if(location.href.indexOf('/id/login')>=0) return 'LOGIN';
- if(/thanks for your order|gracias por tu pedido|obrigado pelo seu pedido|merci pour votre commande|ご注文ありがとう/i.test(t)) return 'DONE';
- if(/already own|ya (lo )?tienes|ya posees|você já possui|vous possédez déjà|所有済み|in library|en la biblioteca/i.test(t)) return 'OWNED';
- var bs=[].slice.call(document.querySelectorAll('button'));
- var b=bs.find(function(x){return !x.disabled && /place order|realizar pedido|hacer pedido|finalizar pedido|fazer pedido|passer la commande|注文する/i.test(x.innerText)});
- if(b){b.click();return 'CLICKED';}
- var a=bs.find(function(x){return !x.disabled && /^(i agree|acepto|aceptar|concordo|j'accepte|同意する)$/i.test(x.innerText.trim())});
- if(a){a.click();return 'CLICKED';}
- if(visibleChallenge()) return 'CAPTCHA';
+ var T=document.body?document.body.innerText:'';
+ function btns(d){return [].slice.call(d.querySelectorAll('button,a[role="button"]')).filter(function(x){return !x.disabled && x.offsetParent!==null});}
+ function find(d,re){return btns(d).find(function(x){return re.test((x.innerText||'').trim())});}
+ var PLACE=/^(place order|realizar pedido|hacer pedido|finalizar pedido|fazer pedido|passer la commande|注文する)$/i;
+ var AGREE=/^(i agree|acepto|aceptar|estoy de acuerdo|concordo|j'accepte|同意する)$/i;
+ var THANKS=/thanks for your order|thank you for buying|gracias por tu (pedido|compra)|obrigado pel[oa] (seu pedido|compra)|merci pour (votre|ta) commande|ご注文ありがとう/i;
+ // Checkout frame (same origin) or top-level purchase page.
+ var fr=document.querySelector('#webPurchaseContainer iframe'), d=null;
+ try{ d=fr?(fr.contentDocument||fr.contentWindow.document):(location.pathname.indexOf('/purchase')>=0?document:null);}catch(e){d=null;}
+ if(d && d.body){
+   var t=d.body.innerText||'';
+   if(THANKS.test(t)) return 'DONE';
+   if(/already own|ya (lo )?tienes|já possui|possédez déjà|所有/i.test(t)) return 'OWNED';
+   var a=find(d,AGREE); if(a){a.click();return 'CLICKED';}
+   var b=find(d,PLACE); if(b){b.click();return 'CLICKED';}
+   if(visibleChallenge(d)||visibleChallenge(document)) return 'CAPTCHA';
+   return 'WAIT';
+ }
+ if(THANKS.test(T)) return 'DONE';
+ var ag=find(document,AGREE); if(ag){ag.click();return 'CLICKED';}
+ var cta=document.querySelector('[data-testid="purchase-cta-button"]');
+ if(cta){
+   var c=(cta.innerText||'').trim();
+   if(/in library|en la biblioteca|na biblioteca|dans la bibliothèque|ライブラリ|owned|en propiedad|adquirido/i.test(c)) return 'OWNED';
+   if(!cta.disabled && /^(get|obtener|conseguir|obter|obtenir|入手|free|gratis)$/i.test(c)){cta.click();return 'CLICKED';}
+ }
+ if(visibleChallenge(document)) return 'CAPTCHA';
  return 'WAIT';
 })()""".trimIndent()
 
@@ -75,8 +98,8 @@ class ClaimEngine(private val context: Context) {
          * captcha on every checkout that usually passes on its own; that must not stop the flow.
          */
         private val VISIBLE_CHALLENGE = """
-function visibleChallenge(){
- var fs=[].slice.call(document.querySelectorAll('iframe'));
+function visibleChallenge(doc){
+ var fs=[].slice.call((doc||document).querySelectorAll('iframe'));
  for(var i=0;i<fs.length;i++){
   var f=fs[i], s=((f.src||'')+' '+(f.title||'')).toLowerCase();
   if(s.indexOf('captcha')<0) continue;
@@ -121,6 +144,12 @@ function visibleChallenge(){
  var e=document.querySelector('[data-testid="display-name"],#displayName,input[name="displayName"]'); if(e) return (e.value||e.innerText||'').trim();
  return '';
 })()""".trimIndent()
+
+        /** Epic renders its checkout reliably only in the desktop layout ("desktop site"). */
+        const val DESKTOP_UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36"
+
+        /** Epic: product page (checkout opens inside it). Others: the claim URL. */
+        fun startUrl(g: FreeGame): String = if (g.store == Store.EPIC && "/p/" in g.pageUrl) g.pageUrl else g.claimUrl
 
         fun scriptFor(store: Store) = when (store) {
             Store.EPIC -> EPIC_SCRIPT.replaceFirst("(function(){", "(function(){" + VISIBLE_CHALLENGE)
@@ -170,7 +199,10 @@ function visibleChallenge(){
      * engine keeps waiting (up to [userWaitMs]) for the user to complete it, then continues alone.
      */
     suspend fun claim(web: WebView, game: FreeGame, timeoutMs: Long = 75_000, reload: Boolean = true, interactive: Boolean = false, userWaitMs: Long = 240_000, onProgress: (String) -> Unit = {}): Outcome {
-        if (reload) load(web, game.claimUrl) ?: return Outcome(ClaimStatus.FAILED, "load")
+        if (reload) {
+            withContext(Dispatchers.Main) { web.settings.userAgentString = if (game.store == Store.EPIC) DESKTOP_UA else null }
+            load(web, startUrl(game)) // heavy pages may keep loading; polling decides the outcome
+        }
         val tokens = mutableListOf<String>()
         val script = scriptFor(game.store)
         val start = System.currentTimeMillis()
@@ -183,7 +215,7 @@ function visibleChallenge(){
             when (tok) {
                 "CAPTCHA", "LOGIN", "AGE" -> if (interactive) { deadline = maxOf(deadline, System.currentTimeMillis() + userWaitMs); continue } else return interpret(tokens, false)
                 "DONE", "OWNED", "NONE" -> return interpret(tokens, false)
-                "CLICKED" -> { clicks++; if (clicks > 6) break }
+                "CLICKED" -> { clicks++; if (clicks > 10) break }
             }
         }
         return interpret(tokens, true)

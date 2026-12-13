@@ -377,6 +377,7 @@ fun ClaimScreen(nav: NavController, vm: AppViewModel, key: String?) {
     DisposableEffect(Unit) { onDispose { webs.values.forEach { it.destroy() } } }
     val current = targets.getOrNull(idx)
     var webReady by remember { mutableStateOf<String?>(null) }
+    var showPage by remember { mutableStateOf(false) }
 
     LaunchedEffect(webReady, idx, resumeTick) {
         val (a, g) = current ?: return@LaunchedEffect
@@ -428,10 +429,36 @@ fun ClaimScreen(nav: NavController, vm: AppViewModel, key: String?) {
                     }
                 }
             }
-            // A separate WebView per account so each one uses its own isolated profile.
-            androidx.compose.runtime.key(a.id) {
-                AndroidView(factory = { c -> (webs[a.id] ?: WebView(c).also { ClaimEngine.configure(it, a.profile); webs[a.id] = it }).also { webReady = a.id } },
-                    modifier = Modifier.fillMaxSize().padding(top = 6.dp))
+            val needsYou = waitingUser || token in setOf("CAPTCHA", "LOGIN", "AGE")
+            Row(Modifier.padding(horizontal = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text(stringResource(R.string.queue), Modifier.weight(1f), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                if (!needsYou) TextButton({ showPage = !showPage }) { Text(stringResource(if (showPage) R.string.hide_page else R.string.show_page)) }
+            }
+            Box(Modifier.fillMaxSize().padding(top = 4.dp)) {
+                // A separate WebView per account so each one uses its own isolated profile.
+                // It stays laid out full size (pages need a real viewport) even when covered.
+                androidx.compose.runtime.key(a.id) {
+                    AndroidView(factory = { c -> (webs[a.id] ?: WebView(c).also { ClaimEngine.configure(it, a.profile); webs[a.id] = it }).also { webReady = a.id } },
+                        modifier = Modifier.fillMaxSize())
+                }
+                if (!needsYou && !showPage) LazyColumn(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background), contentPadding = PaddingValues(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    items(targets.indices.toList()) { i ->
+                        val (ta, tg) = targets[i]
+                        val st = results.firstOrNull { it.first.id == ta.id && it.second.key == tg.key }?.third
+                        Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(MaterialTheme.colorScheme.surface).padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                            StoreBadge(tg.store, 30); Spacer(Modifier.width(10.dp))
+                            Column(Modifier.weight(1f)) {
+                                Text(tg.title, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                Text(ta.title(), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                            when {
+                                st != null -> Pill(st.label(), st.color())
+                                i == idx -> CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
+                                else -> Pill(stringResource(R.string.queued), Palette.Muted)
+                            }
+                        }
+                    }
+                }
             }
         }
     }

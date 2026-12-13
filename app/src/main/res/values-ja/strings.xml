@@ -121,6 +121,10 @@
     <string name="update_failed">更新に失敗しました（%1$s）。</string>
     <string name="updated_title">アプリを更新しました</string>
     <string name="updated_body">バージョン%1$sになりました。タップして開きます。</string>
+    <string name="queue">受け取りキュー</string>
+    <string name="queued">待機中</string>
+    <string name="show_page">ページを表示</string>
+    <string name="hide_page">ページを隠す</string>
     <plurals name="new_free_games">
         <item quantity="other">新しい無料ゲーム%1$d件</item>
     </plurals>

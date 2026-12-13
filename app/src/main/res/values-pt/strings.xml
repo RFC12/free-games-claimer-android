@@ -121,6 +121,10 @@
     <string name="update_failed">Falha na atualização (%1$s).</string>
     <string name="updated_title">App atualizado</string>
     <string name="updated_body">Agora você tem a versão %1$s. Toque para abrir.</string>
+    <string name="queue">Fila de resgate</string>
+    <string name="queued">Na fila</string>
+    <string name="show_page">Ver página</string>
+    <string name="hide_page">Ocultar página</string>
     <plurals name="new_free_games">
         <item quantity="one">%1$d novo jogo grátis</item>
         <item quantity="other">%1$d novos jogos grátis</item>
