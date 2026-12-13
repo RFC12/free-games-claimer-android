@@ -141,6 +141,13 @@
     <string name="age_needs_birthdate">Epic asks for your date of birth. Set it once in Settings › Stores and the app will answer it for all your accounts.</string>
     <string name="tk_confirm">Epic wants you to confirm: tap “Add to library” and the app continues on its own</string>
     <string name="tk_verify">checking your library</string>
+    <string name="st_open">Open</string>
+    <string name="st_license">License</string>
+    <string name="st_library">Library</string>
+    <string name="st_get">Get</string>
+    <string name="st_checkout">Order</string>
+    <string name="st_claim">Claim</string>
+    <string name="tk_adding">adding the free license</string>
     <plurals name="new_free_games">
         <item quantity="one">%1$d new free game</item>
         <item quantity="other">%1$d new free games</item>

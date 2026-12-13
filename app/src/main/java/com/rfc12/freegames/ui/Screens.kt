@@ -456,8 +456,7 @@ fun ClaimScreen(nav: NavController, vm: AppViewModel, key: String?) {
                             Text(a.title(), Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             if (!waitingUser) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp, color = g.store.color())
                         }
-                        val stage = when (token) { "", "WAIT", "FALLBACK" -> 1; "CLICKED", "VERIFY" -> 2; "PROCESSING" -> 3; "DONE", "OWNED" -> 4; else -> 2 }
-                        LinearProgressIndicator(progress = { stage / 4f }, Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(50)), color = if (waitingUser || token in setOf("CAPTCHA", "LOGIN", "AGE", "CONFIRM")) Palette.Warn else Palette.Accent, trackColor = MaterialTheme.colorScheme.surfaceVariant)
+                        ClaimSteps(g.store, token, attention = waitingUser || token in setOf("CAPTCHA", "LOGIN", "AGE", "CONFIRM"), key = "${a.id}|${g.key}")
                         Text(tokenLabel(token), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
@@ -515,9 +514,56 @@ fun ClaimScreen(nav: NavController, vm: AppViewModel, key: String?) {
 
 fun tokenLabelRaw(t: String) = t.ifBlank { "WAIT" }
 
+/** Store-specific steps of a claim, lit in real time from the engine's tokens, with an elapsed-time counter. */
+@Composable
+fun ClaimSteps(store: Store, token: String, attention: Boolean, key: String) {
+    val steps = when (store) {
+        Store.STEAM -> listOf(R.string.st_open, R.string.st_license, R.string.st_library)
+        Store.EPIC -> listOf(R.string.st_open, R.string.st_get, R.string.st_checkout, R.string.st_library)
+        Store.GOG -> listOf(R.string.st_open, R.string.st_claim, R.string.st_library)
+    }
+    // Highest step reached so far (never goes backwards while the same game is being claimed).
+    var reached by remember(key) { mutableIntStateOf(0) }
+    val now = when (token) {
+        "DONE", "OWNED" -> steps.size
+        "VERIFY" -> steps.size - 1
+        "PROCESSING", "ORDERED" -> steps.size - 1
+        "ADDING" -> 1
+        "CLICKED" -> 1
+        "CONFIRM" -> if (store == Store.EPIC) 2 else 1
+        else -> 0
+    }
+    if (now > reached) reached = now
+    var seconds by remember(key) { mutableIntStateOf(0) }
+    LaunchedEffect(key) { while (true) { kotlinx.coroutines.delay(1000); seconds++ } }
+    val pulse by androidx.compose.animation.core.rememberInfiniteTransition(label = "p").animateFloat(.35f, 1f,
+        androidx.compose.animation.core.infiniteRepeatable(androidx.compose.animation.core.tween(700), androidx.compose.animation.core.RepeatMode.Reverse), label = "a")
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            steps.forEachIndexed { i, _ ->
+                val c = when {
+                    i < reached -> Palette.Accent
+                    i == reached && attention -> Palette.Warn.copy(alpha = pulse)
+                    i == reached -> store.color().copy(alpha = pulse)
+                    else -> MaterialTheme.colorScheme.surfaceVariant
+                }
+                Box(Modifier.weight(1f).height(6.dp).clip(RoundedCornerShape(50)).background(c))
+            }
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            steps.forEachIndexed { i, r ->
+                Text(stringResource(r), Modifier.weight(1f), style = MaterialTheme.typography.labelSmall, maxLines = 1,
+                    color = if (i <= reached) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
+                    fontWeight = if (i == reached) FontWeight.Bold else FontWeight.Normal)
+            }
+            Text("${seconds}s", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+    }
+}
+
 @Composable
 fun tokenLabel(t: String): String = if (t.startsWith("ERR:")) stringResource(R.string.tk_error, t.removePrefix("ERR:").take(80)) else stringResource(when (t) {
-    "FALLBACK" -> R.string.tk_fallback; "VERIFY" -> R.string.tk_verify
+    "FALLBACK" -> R.string.tk_fallback; "VERIFY" -> R.string.tk_verify; "LOAD" -> R.string.tk_wait; "ADDING" -> R.string.tk_adding
     "CLICKED", "PROCESSING" -> R.string.tk_clicked; "LOGIN" -> R.string.tk_login; "CAPTCHA" -> R.string.tk_captcha; "CONFIRM" -> R.string.tk_confirm; "OWNED" -> R.string.tk_owned
     "DONE" -> R.string.tk_done; "AGE" -> R.string.tk_age; "NONE" -> R.string.tk_none; else -> R.string.tk_wait
 })

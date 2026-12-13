@@ -1,5 +1,11 @@
 # Changelog
 
+## v0.6.1 — 2026-12-13
+- Steam mucho más rápido: la app hace la misma petición de licencia gratuita que el botón de Steam, sin salir de la página, y confirma en tu biblioteca en pocos segundos. Antes, al pulsar el botón, Steam te llevaba a la página de tu cuenta y el reclamo se quedaba ahí.
+- Steam se abre en el idioma de la app aunque tu cuenta tenga otro idioma configurado.
+- Barra de progreso por pasos reales de cada tienda (Abrir › Licencia › Biblioteca en Steam; Abrir › Obtener › Pedido › Biblioteca en Epic), con contador de segundos.
+- Comprobación más frecuente del estado de la página.
+
 ## v0.6.0 — 2026-12-13
 - Steam: la tienda se abre en el idioma de la app (antes podía salir en chino), reconoce más mensajes de confirmación y, si no aparece ninguno, recarga la página para comprobar que el juego ya está en tu biblioteca.
 - Pantalla de reclamo rediseñada: portada del juego, cuenta con su foto de perfil, barra de progreso y cola con miniaturas.

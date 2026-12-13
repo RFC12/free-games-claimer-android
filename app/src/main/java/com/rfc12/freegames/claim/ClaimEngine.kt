@@ -176,25 +176,44 @@ function visibleChallenge(doc){
  return false;
 }"""
 
+        /**
+         * Steam: uses the store's own free-license request (the same one its AddFreeLicense() makes: a POST to
+         * /freelicense/addfreelicense/<subid> with the page's session id), then confirms ownership through
+         * /dynamicstore/userdata. No page navigation, so it finishes in a few seconds. Paid items are never touched:
+         * only subs whose form posts to /freelicense/ or that the page itself offers via AddFreeLicense.
+         */
         val STEAM_SCRIPT = """
 (function(){
- var t=document.body?document.body.innerText:'';
+ var W=window;
  if(location.href.indexOf('/login')>=0) return 'LOGIN';
  if(document.querySelector('#agecheck_form,.agegate_birthday_selector,#app_agegate')) return 'AGE';
- if(/has been added to your account|ha sido añadido a tu cuenta|se ha añadido a tu cuenta|se ha agregado a tu cuenta|ha sido agregado a tu cuenta|foi adicionado à sua conta|a été ajouté à votre compte|アカウントに追加されました|已添加至您的帐户|已添加到您的帐户|已新增至您的帳戶|has been added to your steam library|añadido a tu biblioteca de steam|agregado a tu biblioteca de steam/i.test(t)) return 'DONE';
- var dlg=document.querySelector('.newmodal,.ModalDialogContent,[role=dialog]');
- if(window.__fgcSteam && dlg && /success|éxito|sucesso|succès|成功|added|añadid|agregad|adicionad|ajouté|已添加/i.test(dlg.innerText||'')) return 'DONE';
- if(location.href.indexOf('/freelicense/')>=0 && /added|añadid|agregad|adicionad|ajouté|追加/i.test(t)) return 'DONE';
+ if(W.__fgcRes) return W.__fgcRes;
+ if(W.__fgcBusy) return W.__fgcBusy;
  if(document.querySelector('.game_area_already_owned')) return 'OWNED';
- // g_AccountID is 0 when signed out (works in the mobile and desktop layouts).
  var logged=(typeof g_AccountID!=='undefined') ? g_AccountID>0 : !!document.querySelector('#account_pulldown');
- // Free promos: "Add to account" calls addToCart(subid) on a form that posts to /freelicense/; older ones call AddFreeLicense directly.
- function freeForm(a){var m=/addToCart\(\s*(\d+)/.exec(a.getAttribute('href')||''); if(!m) return false; var f=document.querySelector('form[name="add_to_cart_'+m[1]+'"]'); return !!f && (f.getAttribute('action')||'').indexOf('/freelicense/')>=0;}
- var as=[].slice.call(document.querySelectorAll('a,button'));
- var b=as.find(function(a){var s=(a.getAttribute('href')||'')+(a.getAttribute('onclick')||'');return /AddFreeLicense|addfreelicense/i.test(s) || freeForm(a)});
- if(b){ if(!logged) return 'LOGIN'; if(window.__fgcSteam) return 'WAIT'; window.__fgcSteam=1; b.click(); return 'CLICKED'; }
+ var sub=null;
+ [].slice.call(document.querySelectorAll('a,button')).some(function(a){
+   var h=(a.getAttribute('href')||'')+' '+(a.getAttribute('onclick')||'');
+   var m=/AddFreeLicense\(\s*(\d+)/i.exec(h); if(m){sub=m[1];return true;}
+   m=/addToCart\(\s*(\d+)/.exec(h);
+   if(m){var f=document.querySelector('form[name="add_to_cart_'+m[1]+'"]'); if(f && (f.getAttribute('action')||'').indexOf('/freelicense/')>=0){ var i=f.querySelector('input[name=subid]'); sub=i?i.value:m[1]; return true; }}
+   return false;
+ });
+ if(!sub){ return logged ? (location.pathname.indexOf('/app/')<0 ? 'OFFPAGE' : 'WAIT') : 'LOGIN'; }
  if(!logged) return 'LOGIN';
- return 'WAIT';
+ var app=(/\/app\/(\d+)/.exec(location.pathname)||[])[1];
+ function owned(){ return fetch('/dynamicstore/userdata/?t='+Date.now(),{credentials:'include'}).then(function(r){return r.json();}).then(function(u){
+   return (u.rgOwnedPackages||[]).indexOf(+sub)>=0 || (app && (u.rgOwnedApps||[]).indexOf(+app)>=0); }); }
+ W.__fgcBusy='ADDING';
+ owned().then(function(o){
+   if(o){ W.__fgcRes='OWNED'; return; }
+   var body='ajax=true&sessionid='+encodeURIComponent(W.g_sessionID||'');
+   return fetch('/freelicense/addfreelicense/'+sub,{method:'POST',credentials:'include',headers:{'Content-Type':'application/x-www-form-urlencoded; charset=UTF-8'},body:body})
+    .then(function(){ W.__fgcBusy='VERIFY'; var n=0;
+      return new Promise(function(res){ (function chk(){ owned().then(function(o){ if(o||++n>=6) res(o); else setTimeout(chk,1200); }).catch(function(){ if(++n>=6) res(false); else setTimeout(chk,1200); }); })(); }); })
+    .then(function(o){ W.__fgcRes = o ? 'DONE' : 'UNCONFIRMED'; });
+ }).catch(function(e){ W.__fgcRes='ERR:'+(e&&e.message||e); });
+ return 'CLICKED';
 })()""".trimIndent()
 
         val GOG_SCRIPT = """
@@ -282,7 +301,11 @@ function visibleChallenge(doc){
         const val DESKTOP_UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36"
 
         /** Epic: product page (checkout opens inside it). Others: the claim URL. */
-        fun startUrl(g: FreeGame): String = if (g.store == Store.EPIC && "/p/" in g.pageUrl) g.pageUrl else g.claimUrl
+        fun startUrl(g: FreeGame): String = when {
+            g.store == Store.EPIC && "/p/" in g.pageUrl -> g.pageUrl
+            g.store == Store.STEAM -> g.claimUrl.substringBefore('?') + "?l=" + steamLanguage()
+            else -> g.claimUrl
+        }
 
         /** Runs [body] (an IIFE) and turns any exception into "ERR:<message>" instead of a silent null. */
         fun guarded(body: String) = "(function(){try{return " + body.trim() + ";}catch(e){return 'ERR:'+(e&&e.message||e);}})()"
@@ -376,6 +399,7 @@ function visibleChallenge(doc){
                     cookies(profile).flush()
                 }
             }
+            onProgress("LOAD")
             load(web, startUrl(game)) // heavy pages may keep loading; polling decides the outcome
         }
         val tokens = mutableListOf<String>()
@@ -393,7 +417,7 @@ function visibleChallenge(doc){
         var clicks = 0
         var deadline = start + timeoutMs
         while (System.currentTimeMillis() < deadline) {
-            delay(1800)
+            delay(if (game.store == Store.STEAM) 700 else 1000)
             var tok = eval(web, script).ifBlank { "WAIT" }.let { if (it.startsWith("ERR:")) { lastError = it; "WAIT" } else it }
             // The checkout frame reports by itself (it may be cross-origin).
             frame?.take()?.let { ft -> if (tok == "WAIT" || tok == "CLICKED" || ft == "DONE") tok = if (ft == "ORDERED") "PROCESSING" else ft }
@@ -405,7 +429,9 @@ function visibleChallenge(doc){
                 "CLICKED" -> { clicks++; lastClick = System.currentTimeMillis(); lastActive = lastClick; if (clicks > 12) break }
                 // Epic "Your payment is processing": never click again, just give it time.
                 "PROCESSING" -> { lastActive = System.currentTimeMillis(); deadline = maxOf(deadline, System.currentTimeMillis() + 45_000) }
-                "WAIT" -> if (game.store != Store.EPIC && lastClick > 0 && !verified && System.currentTimeMillis() - lastClick > 8_000) {
+                "UNCONFIRMED", "OFFPAGE" -> if (!verified) { verified = true; onProgress("VERIFY"); load(web, startUrl(game)) } else return Outcome(ClaimStatus.NEEDS_USER, "unconfirmed")
+                "VERIFY", "ADDING" -> { if (lastClick == 0L) lastClick = System.currentTimeMillis(); lastActive = System.currentTimeMillis() }
+                "WAIT" -> if (game.store != Store.EPIC && lastClick > 0 && "ADDING" !in tokens.takeLast(3) && "VERIFY" !in tokens.takeLast(3) && !verified && System.currentTimeMillis() - lastClick > 8_000) {
                     // Steam/GOG may not show a confirmation: reload the page, which shows "in library" when it worked.
                     verified = true; onProgress("VERIFY"); load(web, startUrl(game))
                 } else if (game.store == Store.EPIC && !usedFallback && System.currentTimeMillis() - lastActive > 25_000 ) {
