@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Original mark: gift box with a gamepad cross. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
+    <path android:fillColor="#7CF29C" android:pathData="M32,48h44v30a4,4 0 0 1 -4,4h-36a4,4 0 0 1 -4,-4z"/>
+    <path android:fillColor="#5CC8FF" android:pathData="M28,38h52v12h-52z"/>
+    <path android:fillColor="#0B0E14" android:pathData="M51,38h6v44h-6z"/>
+    <path android:fillColor="#5CC8FF" android:pathData="M54,38c-4,-10 -16,-12 -16,-4c0,4 8,4 16,4zM54,38c4,-10 16,-12 16,-4c0,4 -8,4 -16,4z"/>
+    <path android:fillColor="#0B0E14" android:pathData="M39,60h4v4h4v4h-4v4h-4v-4h-4v-4h4z"/>
+    <path android:fillColor="#0B0E14" android:pathData="M68,62m-2.5,0a2.5,2.5 0 1 0 5,0a2.5,2.5 0 1 0 -5,0M64,68m-2.5,0a2.5,2.5 0 1 0 5,0a2.5,2.5 0 1 0 -5,0"/>
+</vector>
