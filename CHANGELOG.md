@@ -1,5 +1,9 @@
 # Changelog
 
+## v0.5.2 — 2026-12-13
+- Epic (tienda nueva): la ventana «Esto es gratis. Agrégalo a tu biblioteca» ahora se pulsa sola.
+- Epic: el pago se abre en un marco de otro dominio que antes la app no podía leer (se quedaba en «Obtener» con un cuadro negro). Ahora la app inyecta su script también en ese marco: acepta los términos, pulsa «Agregar a la biblioteca» y avisa cuando termina.
+
 ## v0.5.1 — 2026-12-13
 - Epic: si guardaste tu fecha de nacimiento (18+), la app aplica en cada cuenta el mismo ajuste que Epic guarda tras su verificación de edad, así la ventana de fecha ya no bloquea el reclamo.
 - Si falta la fecha de nacimiento, la pantalla lo indica en vez de quedarse en «cargando página».

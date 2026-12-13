@@ -7,7 +7,11 @@ import android.webkit.CookieManager
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import com.rfc12.freegames.model.Account
+import androidx.webkit.JavaScriptReplyProxy
 import androidx.webkit.ProfileStore
+import androidx.webkit.ScriptHandler
+import androidx.webkit.WebMessageCompat
+import android.net.Uri
 import androidx.webkit.WebViewCompat
 import androidx.webkit.WebViewFeature
 import com.rfc12.freegames.model.ClaimStatus
@@ -68,12 +72,13 @@ class ClaimEngine(private val context: Context) {
  function btns(d){return [].slice.call(d.querySelectorAll('button,a[role="button"]')).filter(function(x){return !x.disabled && x.getAttribute('aria-disabled')!='true' && vis(x)});}
  function find(d,re){return btns(d).find(function(x){return re.test((x.innerText||'').trim())});}
  function clk(x){x.dispatchEvent(new MouseEvent('mousedown',{bubbles:true}));x.dispatchEvent(new MouseEvent('mouseup',{bubbles:true}));x.click();}
+ var ADDLIB=/^(add to (my |your )?library|agregar a (la|mi|tu) biblioteca|añadir a (la|mi|tu) biblioteca|adicionar à (minha |sua )?biblioteca|ajouter à (la|ma|votre) bibliothèque|ライブラリに追加)$/i;
  var THANKS=/thanks for your order|it'?s all yours|gracias por tu (pedido|compra)|es todo tuyo|obrigado pel[oa] (seu pedido|compra)|(é|e) todo seu|merci pour (votre|ta) commande|tout est à (vous|toi)|ご注文ありがとう/i;
  var PROC=/your payment is (processing|being processed)|tu pago está en proceso|seu pagamento está (em processamento|sendo processado)|votre paiement est en cours|支払い.*処理中/i;
  if(THANKS.test(T)) return 'DONE';
  if(PROC.test(T)) return 'PROCESSING';
  // 1) Checkout frame (same origin) or purchase page as top document.
- var fr=document.querySelector('#webPurchaseContainer iframe'), d=null;
+ var fr=document.querySelector('#webPurchaseContainer iframe') || [].slice.call(document.querySelectorAll('iframe')).find(function(f){var s=(f.src||'').toLowerCase(); return s.indexOf('captcha')<0 && /purchase|checkout|payment/.test(s);}), d=null;
  try{ d=fr?(fr.contentDocument||fr.contentWindow.document):(location.pathname.indexOf('/purchase')>=0?document:null);}catch(e){d=null;}
  if(d && d.body && (d.body.innerText||'').trim().length>0){
    var t=d.body.innerText||'';
@@ -94,6 +99,9 @@ class ClaimEngine(private val context: Context) {
  // 3) Dialogs: date of birth, mature-content notice, edition warning, device notice.
  var dlg=[].slice.call(document.querySelectorAll('[role="dialog"],[aria-modal="true"]')).find(vis);
  if(dlg){
+   var ql=find(dlg,ADDLIB);
+   if(ql){ if(!window.__fgcQL || Date.now()-window.__fgcQL>=8000){ window.__fgcQL=Date.now(); clk(ql); return 'CLICKED'; } return 'WAIT'; }
+   var dacc=find(dlg,/^(i accept|i agree|accept|acepto|aceptar|aceito|aceitar|j'accepte|accepter|同意する)$/i); if(dacc){clk(dacc);return 'CLICKED';}
    var cbs=[].slice.call(dlg.querySelectorAll('[role="combobox"]'));
    if(cbs.length>=3){
      if(!DOB) return 'AGE';
@@ -202,6 +210,49 @@ function visibleChallenge(doc){
 })()""".trimIndent()
 
         /** Epic renders its checkout reliably only in the desktop layout ("desktop site"). */
+        /**
+         * Runs inside Epic's checkout iframe, which can be cross-origin (evaluateJavascript only reaches
+         * the top frame). It presses the same buttons a user would (accept terms, add to library / place order)
+         * and reports its state through the fgcBridge web-message listener. Never touches challenges.
+         */
+        val EPIC_FRAME_SCRIPT = ""${'"'}
+(function(){
+ if(window===window.top) return;
+ var THANKS=/thanks for your order|it'?s all yours|gracias por tu (pedido|compra)|es todo tuyo|obrigado pel[oa] (seu pedido|compra)|(é|e) todo seu|merci pour (votre|ta) commande|tout est à (vous|toi)|ご注文ありがとう/i;
+ var PROC=/your payment is (processing|being processed)|tu pago está en proceso|seu pagamento está (em processamento|sendo processado)|votre paiement est en cours|支払い.*処理中/i;
+ var ORDER=/^(place order|realizar pedido|hacer pedido|finalizar pedido|fazer pedido|passer la commande|注文する|add to (my |your )?library|agregar a (la|mi|tu) biblioteca|añadir a (la|mi|tu) biblioteca|adicionar à (minha |sua )?biblioteca|ajouter à (la|ma|votre) bibliothèque|ライブラリに追加)$/i;
+ var ACC=/^(i accept|i agree|acepto|aceptar|estoy de acuerdo|aceito|concordo|j'accepte|同意する)$/i;
+ function vis(x){return x && (x.offsetParent!==null || getComputedStyle(x).position=='fixed');}
+ function btns(){return [].slice.call(document.querySelectorAll('button,a[role="button"]')).filter(function(x){return !x.disabled && x.getAttribute('aria-disabled')!='true' && vis(x)});}
+ function clk(x){x.dispatchEvent(new MouseEvent('mousedown',{bubbles:true}));x.dispatchEvent(new MouseEvent('mouseup',{bubbles:true}));x.click();}
+ function send(t){ try{ if(window.fgcBridge) fgcBridge.postMessage(t); }catch(e){} }
+ var last='', clicked=0, n=0;
+ var timer=setInterval(function(){
+  if(++n>200){clearInterval(timer);return;}
+  if(!document.body) return;
+  var T=document.body.innerText||'';
+  var tok='WAIT';
+  if(THANKS.test(T)) tok='DONE';
+  else if(PROC.test(T)) tok='PROCESSING';
+  else if(/unavailable in your region|no disponible en tu región|indisponível na sua região|indisponible dans votre région/i.test(T)) tok='REGION';
+  else if(document.querySelector('.payment-pin-code')) tok='PIN';
+  else {
+    var b=btns(), a=b.find(function(x){return ACC.test((x.innerText||'').trim())});
+    if(a){ clk(a); tok='CLICKED'; }
+    else {
+      var po=b.find(function(x){return ORDER.test((x.innerText||'').trim()) && !x.querySelector('.payment-loading--loading')});
+      if(po && Date.now()-clicked>=8000){ clicked=Date.now(); clk(po); tok='CLICKED'; }
+      else if(clicked) tok='ORDERED';
+    }
+  }
+  if(tok!=last || tok=='CLICKED'){ last=tok; send(tok); }
+ },1500);
+})();
+""${'"'}
+
+        /** Epic checkout frames live on these origins. */
+        val EPIC_ORIGINS = setOf("https://store.epicgames.com", "https://www.epicgames.com", "https://*.epicgames.com")
+
         const val DESKTOP_UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36"
 
         /** Epic: product page (checkout opens inside it). Others: the claim URL. */
@@ -298,13 +349,22 @@ function visibleChallenge(doc){
         }
         val tokens = mutableListOf<String>()
         val script = scriptFor(game.store, adult, birthDate)
+        val frame = if (game.store == Store.EPIC) withContext(Dispatchers.Main) { FrameBridge.attach(web) } else null
+        try {
+        return claimLoop(web, game, timeoutMs, interactive, userWaitMs, script, tokens, frame, onProgress)
+        } finally { if (frame != null) withContext(Dispatchers.Main) { frame.detach() } }
+    }
+
+    private suspend fun claimLoop(web: WebView, game: FreeGame, timeoutMs: Long, interactive: Boolean, userWaitMs: Long, script: String, tokens: MutableList<String>, frame: FrameBridge?, onProgress: (String) -> Unit): Outcome {
         var lastActive = System.currentTimeMillis(); var usedFallback = false; var lastError = ""
         val start = System.currentTimeMillis()
         var clicks = 0
         var deadline = start + timeoutMs
         while (System.currentTimeMillis() < deadline) {
             delay(1800)
-            val tok = eval(web, script).ifBlank { "WAIT" }.let { if (it.startsWith("ERR:")) { lastError = it; "WAIT" } else it }
+            var tok = eval(web, script).ifBlank { "WAIT" }.let { if (it.startsWith("ERR:")) { lastError = it; "WAIT" } else it }
+            // The checkout frame reports by itself (it may be cross-origin).
+            frame?.take()?.let { ft -> if (tok == "WAIT" || tok == "CLICKED" || ft == "DONE") tok = if (ft == "ORDERED") "PROCESSING" else ft }
             tokens += tok; onProgress(if (lastError.isNotEmpty() && tok == "WAIT") lastError else tok)
             when (tok) {
                 "REGION" -> return Outcome(ClaimStatus.FAILED, "region")
@@ -367,5 +427,40 @@ function visibleChallenge(doc){
             }
         }
         cm.flush()
+    }
+}
+
+
+/** Bridge for the checkout iframe script: injected at document start in every Epic frame of one claim WebView. */
+class FrameBridge private constructor(private val web: WebView, private val handler: ScriptHandler) {
+    @Volatile private var pending: String? = null
+
+    /** Latest meaningful state reported by the checkout frame, consumed once. */
+    fun take(): String? { val p = pending; pending = null; return p }
+
+    fun detach() {
+        runCatching { handler.remove() }
+        runCatching { WebViewCompat.removeWebMessageListener(web, NAME) }
+    }
+
+    companion object {
+        private const val NAME = "fgcBridge"
+
+        fun supported() = WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT) &&
+            WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER)
+
+        /** Must run on the main thread, before the page loads the checkout frame. */
+        fun attach(web: WebView): FrameBridge? {
+            if (!supported()) return null
+            runCatching { WebViewCompat.removeWebMessageListener(web, NAME) }
+            var bridge: FrameBridge? = null
+            WebViewCompat.addWebMessageListener(web, NAME, ClaimEngine.EPIC_ORIGINS) { _: WebView, msg: WebMessageCompat, _: Uri, _: Boolean, _: JavaScriptReplyProxy ->
+                val t = msg.data ?: return@addWebMessageListener
+                if (t != "WAIT") bridge?.pending = t
+            }
+            val h = WebViewCompat.addDocumentStartJavaScript(web, ClaimEngine.EPIC_FRAME_SCRIPT, ClaimEngine.EPIC_ORIGINS)
+            bridge = FrameBridge(web, h)
+            return bridge
+        }
     }
 }
