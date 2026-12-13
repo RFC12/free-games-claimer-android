@@ -139,6 +139,7 @@
     <string name="tk_error">erro do script: %1$s</string>
     <string name="age_needs_birthdate">A Epic pede sua data de nascimento. Defina uma vez em Ajustes › Lojas e o app responde sozinho em todas as contas.</string>
     <string name="tk_confirm">A Epic pede que você confirme: toque em «Adicionar à biblioteca» e o app continua sozinho</string>
+    <string name="tk_verify">verificando sua biblioteca</string>
     <plurals name="new_free_games">
         <item quantity="one">%1$d novo jogo grátis</item>
         <item quantity="other">%1$d novos jogos grátis</item>

@@ -139,6 +139,7 @@
     <string name="tk_error">スクリプトエラー：%1$s</string>
     <string name="age_needs_birthdate">Epicが生年月日を求めています。設定 › ストアで一度設定すれば、すべてのアカウントで自動入力します。</string>
     <string name="tk_confirm">Epicが確認を求めています：「ライブラリに追加」をタップすると自動で続行します</string>
+    <string name="tk_verify">ライブラリを確認中</string>
     <plurals name="new_free_games">
         <item quantity="other">新しい無料ゲーム%1$d件</item>
     </plurals>

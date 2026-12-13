@@ -139,6 +139,7 @@
     <string name="tk_error">error del script: %1$s</string>
     <string name="age_needs_birthdate">Epic pide tu fecha de nacimiento. Configúrala una vez en Ajustes › Tiendas y la app la responderá sola en todas tus cuentas.</string>
     <string name="tk_confirm">Epic pide que confirmes tú: toca «Agregar a la biblioteca» y la app sigue sola</string>
+    <string name="tk_verify">comprobando en tu biblioteca</string>
     <plurals name="new_free_games">
         <item quantity="one">%1$d juego gratis nuevo</item>
         <item quantity="other">%1$d juegos gratis nuevos</item>

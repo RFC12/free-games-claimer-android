@@ -181,7 +181,9 @@ function visibleChallenge(doc){
  var t=document.body?document.body.innerText:'';
  if(location.href.indexOf('/login')>=0) return 'LOGIN';
  if(document.querySelector('#agecheck_form,.agegate_birthday_selector,#app_agegate')) return 'AGE';
- if(/has been added to your account|ha sido añadido a tu cuenta|se ha añadido a tu cuenta|se ha agregado a tu cuenta|ha sido agregado a tu cuenta|foi adicionado à sua conta|a été ajouté à votre compte|アカウントに追加されました/i.test(t)) return 'DONE';
+ if(/has been added to your account|ha sido añadido a tu cuenta|se ha añadido a tu cuenta|se ha agregado a tu cuenta|ha sido agregado a tu cuenta|foi adicionado à sua conta|a été ajouté à votre compte|アカウントに追加されました|已添加至您的帐户|已添加到您的帐户|已新增至您的帳戶|has been added to your steam library|añadido a tu biblioteca de steam|agregado a tu biblioteca de steam/i.test(t)) return 'DONE';
+ var dlg=document.querySelector('.newmodal,.ModalDialogContent,[role=dialog]');
+ if(window.__fgcSteam && dlg && /success|éxito|sucesso|succès|成功|added|añadid|agregad|adicionad|ajouté|已添加/i.test(dlg.innerText||'')) return 'DONE';
  if(location.href.indexOf('/freelicense/')>=0 && /added|añadid|agregad|adicionad|ajouté|追加/i.test(t)) return 'DONE';
  if(document.querySelector('.game_area_already_owned')) return 'OWNED';
  // g_AccountID is 0 when signed out (works in the mobile and desktop layouts).
@@ -217,7 +219,21 @@ function visibleChallenge(doc){
  return '';
 })()""".trimIndent()
 
-        /** Epic renders its checkout reliably only in the desktop layout ("desktop site"). */
+        /** Profile picture of the signed-in account, when the store shows one. Read-only. */
+        val AVATAR_SCRIPT = """
+(function(){
+ var sel=['#global_actions .user_avatar img','.user_avatar img','.responsive_menu_user_persona img','.playerAvatar img','.menu-avatar img','[hook-test="menuAvatar"] img','egs-navigation'];
+ for(var i=0;i<sel.length;i++){ var e=document.querySelector(sel[i]); if(!e) continue;
+   var u=e.tagName=='EGS-NAVIGATION'?(e.getAttribute('avatarurl')||e.getAttribute('avatar')||''):(e.currentSrc||e.src||'');
+   if(/^https:/.test(u)) return u; }
+ var im=[].slice.call(document.images).find(function(x){return /avatar/i.test(x.src) && /^https:/.test(x.src) && x.naturalWidth<=256;});
+ return im?im.src:'';
+})()""".trimIndent()
+
+        /** Steam store language that matches the app language, so pages and confirmations are readable. */
+        fun steamLanguage(): String = when (java.util.Locale.getDefault().language) {
+            "es" -> "spanish"; "pt" -> "brazilian"; "fr" -> "french"; "ja" -> "japanese"; else -> "english"
+        }
         /**
          * Runs inside Epic's checkout iframe, which can be cross-origin (evaluateJavascript only reaches
          * the top frame). It presses the same buttons a user would (accept terms, add to library / place order)
@@ -351,6 +367,10 @@ function visibleChallenge(doc){
             withContext(Dispatchers.Main) {
                 web.settings.userAgentString = null
                 // Same cookie Epic stores after an adult answers its age check; only for users whose saved birth date is 18+.
+                if (game.store == Store.STEAM) {
+                    cookies(profile).setCookie("https://store.steampowered.com", "Steam_Language=${steamLanguage()}; Path=/; Max-Age=31536000")
+                    cookies(profile).flush()
+                }
                 if (game.store == Store.EPIC && adult) {
                     cookies(profile).setCookie("https://store.epicgames.com", "HasAcceptedAgeGates=USK:9007199254740991,general:18,EPIC SUGGESTED RATING:18; Path=/; Max-Age=31536000")
                     cookies(profile).flush()
@@ -368,6 +388,7 @@ function visibleChallenge(doc){
 
     private suspend fun claimLoop(web: WebView, game: FreeGame, timeoutMs: Long, interactive: Boolean, userWaitMs: Long, script: String, tokens: MutableList<String>, frame: FrameBridge?, onProgress: (String) -> Unit): Outcome {
         var lastActive = System.currentTimeMillis(); var usedFallback = false; var lastError = ""
+        var lastClick = 0L; var verified = false
         val start = System.currentTimeMillis()
         var clicks = 0
         var deadline = start + timeoutMs
@@ -381,10 +402,13 @@ function visibleChallenge(doc){
                 "REGION" -> return Outcome(ClaimStatus.FAILED, "region")
                 "CAPTCHA", "LOGIN", "AGE", "PIN", "CONFIRM" -> if (interactive) { deadline = maxOf(deadline, System.currentTimeMillis() + userWaitMs); continue } else return interpret(tokens, false)
                 "DONE", "OWNED", "NONE" -> return interpret(tokens, false)
-                "CLICKED" -> { clicks++; lastActive = System.currentTimeMillis(); if (clicks > 12) break }
+                "CLICKED" -> { clicks++; lastClick = System.currentTimeMillis(); lastActive = lastClick; if (clicks > 12) break }
                 // Epic "Your payment is processing": never click again, just give it time.
                 "PROCESSING" -> { lastActive = System.currentTimeMillis(); deadline = maxOf(deadline, System.currentTimeMillis() + 45_000) }
-                "WAIT" -> if (game.store == Store.EPIC && !usedFallback && System.currentTimeMillis() - lastActive > 25_000 ) {
+                "WAIT" -> if (game.store != Store.EPIC && lastClick > 0 && !verified && System.currentTimeMillis() - lastClick > 8_000) {
+                    // Steam/GOG may not show a confirmation: reload the page, which shows "in library" when it worked.
+                    verified = true; onProgress("VERIFY"); load(web, startUrl(game))
+                } else if (game.store == Store.EPIC && !usedFallback && System.currentTimeMillis() - lastActive > 25_000 ) {
                     // Checkout never appeared: reload the product page once (the bare /purchase page fails in the new store).
                     usedFallback = true; lastActive = System.currentTimeMillis(); onProgress("FALLBACK")
                     load(web, startUrl(game))
@@ -420,7 +444,9 @@ function visibleChallenge(doc){
         val current = withContext(Dispatchers.Main) { web.url } ?: finalUrl ?: ""
         val connected = finalUrl != null && !store.isLoginUrl(current)
         val name = if (connected) eval(web, NAME_SCRIPT).replace("\\n", " ").take(40) else ""
-        return account.copy(connected = connected, displayName = if (connected) name.ifBlank { account.displayName } else account.displayName, checkedAt = System.currentTimeMillis())
+        val avatar = if (connected) eval(web, guarded(AVATAR_SCRIPT)).replace("\\/", "/").takeIf { it.startsWith("https://") } ?: "" else ""
+        return account.copy(connected = connected, displayName = if (connected) name.ifBlank { account.displayName } else account.displayName,
+            avatarUrl = avatar.ifBlank { account.avatarUrl }, checkedAt = System.currentTimeMillis())
     }
 
     /** Removes the cookies of one store in one profile. */

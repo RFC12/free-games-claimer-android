@@ -39,7 +39,13 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         val engine = com.rfc12.freegames.claim.ClaimEngine(getApplication())
         val s = repo.current()
         val games = Repo.pendingGames(s)
-        for (a in s.accountList.filter { it.connected }) {
+        for (a0 in s.accountList.filter { it.connected }) {
+            // One-time: fetch the profile picture for accounts connected before avatars existed.
+            val a = if (a0.avatarUrl.isBlank()) {
+                val w = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) { engine.newWebView(a0.profile) }
+                try { engine.checkAccount(w, a0).also { if (it.connected) repo.setAccount(it) } } finally { kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) { w.destroy() } }
+            } else a0
+            if (!a.connected) continue
             val mine = games.filter { it.store == a.store }
             if (mine.isEmpty()) continue
             val web = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) { engine.newWebView(a.profile) }

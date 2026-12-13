@@ -1,5 +1,10 @@
 # Changelog
 
+## v0.6.0 — 2026-12-13
+- Steam: la tienda se abre en el idioma de la app (antes podía salir en chino), reconoce más mensajes de confirmación y, si no aparece ninguno, recarga la página para comprobar que el juego ya está en tu biblioteca.
+- Pantalla de reclamo rediseñada: portada del juego, cuenta con su foto de perfil, barra de progreso y cola con miniaturas.
+- Las cuentas muestran la foto de perfil de la tienda cuando existe (las ya conectadas la obtienen en la próxima verificación de bibliotecas).
+
 ## v0.5.4 — 2026-12-13
 - Steam: reconoce las promociones gratis cuyo botón «Agregar a la cuenta» pasa por el formulario de licencia gratuita (por ejemplo, el paquete de World of Warships); antes se quedaban en «cargando página».
 - Steam: la sesión se detecta también en el diseño móvil de la tienda.

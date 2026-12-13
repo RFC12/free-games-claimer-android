@@ -72,6 +72,7 @@ data class Account(
     val id: String = "",
     val profile: String = DEFAULT_PROFILE,
     val autoClaim: Boolean = true,
+    val avatarUrl: String = "",
 ) {
     fun title(): String = displayName.ifBlank { store.name.lowercase().replaceFirstChar { it.uppercase() } }
     companion object { const val DEFAULT_PROFILE = "Default" }

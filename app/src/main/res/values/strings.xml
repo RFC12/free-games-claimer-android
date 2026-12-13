@@ -140,6 +140,7 @@
     <string name="tk_error">script error: %1$s</string>
     <string name="age_needs_birthdate">Epic asks for your date of birth. Set it once in Settings › Stores and the app will answer it for all your accounts.</string>
     <string name="tk_confirm">Epic wants you to confirm: tap “Add to library” and the app continues on its own</string>
+    <string name="tk_verify">checking your library</string>
     <plurals name="new_free_games">
         <item quantity="one">%1$d new free game</item>
         <item quantity="other">%1$d new free games</item>

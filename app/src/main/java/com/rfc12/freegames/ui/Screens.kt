@@ -89,6 +89,8 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import coil.compose.AsyncImage
+import androidx.compose.ui.unit.sp
+import androidx.compose.material3.LinearProgressIndicator
 import com.rfc12.freegames.BuildConfig
 import com.rfc12.freegames.Palette
 import com.rfc12.freegames.R
@@ -137,6 +139,22 @@ fun timeLeft(end: Long?): String? {
 fun StoreBadge(store: Store, size: Int = 40) {
     Box(Modifier.size(size.dp).clip(RoundedCornerShape(12.dp)).background(store.color().copy(alpha = .16f)).border(1.dp, store.color().copy(alpha = .5f), RoundedCornerShape(12.dp)), contentAlignment = Alignment.Center) {
         Text(when (store) { Store.EPIC -> "E"; Store.STEAM -> "S"; Store.GOG -> "G" }, color = store.color(), fontWeight = FontWeight.Black, style = MaterialTheme.typography.titleLarge)
+    }
+}
+
+/** The account's profile picture (or its initial) with the store badge in the corner. */
+@Composable
+fun AccountAvatar(a: Account, size: Int = 40) {
+    Box(Modifier.size(size.dp)) {
+        val shape = CircleShape
+        if (a.avatarUrl.isNotBlank()) AsyncImage(a.avatarUrl, a.title(), Modifier.fillMaxSize().clip(shape).border(1.5.dp, a.store.color().copy(alpha = .7f), shape), contentScale = ContentScale.Crop)
+        else Box(Modifier.fillMaxSize().clip(shape).background(a.store.color().copy(alpha = .18f)).border(1.5.dp, a.store.color().copy(alpha = .6f), shape), contentAlignment = Alignment.Center) {
+            Text(a.title().take(1).uppercase(), color = a.store.color(), fontWeight = FontWeight.Black, style = if (size >= 36) MaterialTheme.typography.titleMedium else MaterialTheme.typography.labelLarge)
+        }
+        val b = (size * 0.42f).dp
+        Box(Modifier.size(b).align(Alignment.BottomEnd).clip(CircleShape).background(MaterialTheme.colorScheme.background).padding(1.5.dp).clip(CircleShape).background(a.store.color()), contentAlignment = Alignment.Center) {
+            Text(when (a.store) { Store.EPIC -> "E"; Store.STEAM -> "S"; Store.GOG -> "G" }, color = Color.Black, fontWeight = FontWeight.Black, fontSize = (size * 0.24f).sp)
+        }
     }
 }
 
@@ -275,7 +293,7 @@ fun StoreAccounts(store: Store, accounts: List<Account>, enabled: Boolean, onAdd
             }
             accounts.forEach { a ->
                 Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(MaterialTheme.colorScheme.surfaceVariant).padding(horizontal = 12.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Box(Modifier.size(10.dp).clip(CircleShape).background(if (a.connected) Palette.Accent else Palette.Error))
+                    AccountAvatar(a, 34)
                     Spacer(Modifier.width(10.dp))
                     Column(Modifier.weight(1f)) {
                         Text(a.title(), maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -418,21 +436,31 @@ fun ClaimScreen(nav: NavController, vm: AppViewModel, key: String?) {
             LaunchedEffect(Unit) { if (targets.isNotEmpty()) vm.syncLibraries() }
             Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(stringResource(if (targets.isEmpty()) R.string.nothing_to_claim else R.string.claim_finished), style = MaterialTheme.typography.headlineSmall)
-                results.forEach { (a, g, st) -> Row(verticalAlignment = Alignment.CenterVertically) { Column(Modifier.weight(1f)) { Text(g.title, maxLines = 1, overflow = TextOverflow.Ellipsis); Text(a.title(), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }; Pill(st.label(), st.color()) } }
+                results.forEach { (a, g, st) -> Row(verticalAlignment = Alignment.CenterVertically) { AccountAvatar(a, 30); Spacer(Modifier.width(10.dp)); Column(Modifier.weight(1f)) { Text(g.title, maxLines = 1, overflow = TextOverflow.Ellipsis); Text(a.title(), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }; Pill(st.label(), st.color()) } }
                 Button({ nav.popBackStack() }, Modifier.fillMaxWidth()) { Text(stringResource(R.string.done)) }
             }
         } else {
             val (a, g) = current
             Column(Modifier.padding(horizontal = 14.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    StoreBadge(g.store, 28); Spacer(Modifier.width(8.dp))
-                    Column(Modifier.weight(1f)) {
-                        Text(g.title, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        Text(a.title(), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Card(colors = CardDefaults.cardColors(MaterialTheme.colorScheme.surface), shape = RoundedCornerShape(22.dp)) {
+                    Box {
+                        if (g.imageUrl != null) AsyncImage(g.imageUrl, g.title, Modifier.fillMaxWidth().aspectRatio(16f / 6f), contentScale = ContentScale.Crop)
+                        else Box(Modifier.fillMaxWidth().aspectRatio(16f / 6f).background(g.store.color().copy(alpha = .15f)))
+                        Box(Modifier.matchParentSize().background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(Color.Transparent, MaterialTheme.colorScheme.surface))))
+                        Row(Modifier.align(Alignment.TopStart).padding(10.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) { Pill(g.store.label(), g.store.color()); if (g.isDlc) Pill("DLC", Palette.Muted) }
                     }
-                    if (!waitingUser) CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
+                    Column(Modifier.padding(start = 14.dp, end = 14.dp, bottom = 14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text(g.title, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            AccountAvatar(a, 30); Spacer(Modifier.width(8.dp))
+                            Text(a.title(), Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            if (!waitingUser) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp, color = g.store.color())
+                        }
+                        val stage = when (token) { "", "WAIT", "FALLBACK" -> 1; "CLICKED", "VERIFY" -> 2; "PROCESSING" -> 3; "DONE", "OWNED" -> 4; else -> 2 }
+                        LinearProgressIndicator(progress = { stage / 4f }, Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(50)), color = if (waitingUser || token in setOf("CAPTCHA", "LOGIN", "AGE", "CONFIRM")) Palette.Warn else Palette.Accent, trackColor = MaterialTheme.colorScheme.surfaceVariant)
+                        Text(tokenLabel(token), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
                 }
-                Text(stringResource(R.string.step_x, tokenLabel(token)), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 if (token == "AGE" && s.settings.birthDate.isBlank()) Text(stringResource(R.string.age_needs_birthdate), style = MaterialTheme.typography.bodySmall, color = Palette.Warn, modifier = Modifier.padding(vertical = 4.dp))
                 if (!waitingUser && token in setOf("CAPTCHA", "LOGIN", "AGE", "CONFIRM")) Text(stringResource(R.string.solve_and_wait), style = MaterialTheme.typography.bodySmall, color = Palette.Warn, modifier = Modifier.padding(vertical = 4.dp))
                 if (waitingUser) {
@@ -465,10 +493,12 @@ fun ClaimScreen(nav: NavController, vm: AppViewModel, key: String?) {
                         val (ta, tg) = targets[i]
                         val st = results.firstOrNull { it.first.id == ta.id && it.second.key == tg.key }?.third
                         Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(MaterialTheme.colorScheme.surface).padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                            StoreBadge(tg.store, 30); Spacer(Modifier.width(10.dp))
+                            if (tg.imageUrl != null) AsyncImage(tg.imageUrl, tg.title, Modifier.width(76.dp).aspectRatio(16f / 9f).clip(RoundedCornerShape(10.dp)), contentScale = ContentScale.Crop)
+                            else StoreBadge(tg.store, 40)
+                            Spacer(Modifier.width(10.dp))
                             Column(Modifier.weight(1f)) {
                                 Text(tg.title, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                Text(ta.title(), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Row(verticalAlignment = Alignment.CenterVertically) { AccountAvatar(ta, 18); Spacer(Modifier.width(6.dp)); Text(ta.title(), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1) }
                             }
                             when {
                                 st != null -> Pill(st.label(), st.color())
@@ -487,7 +517,7 @@ fun tokenLabelRaw(t: String) = t.ifBlank { "WAIT" }
 
 @Composable
 fun tokenLabel(t: String): String = if (t.startsWith("ERR:")) stringResource(R.string.tk_error, t.removePrefix("ERR:").take(80)) else stringResource(when (t) {
-    "FALLBACK" -> R.string.tk_fallback
+    "FALLBACK" -> R.string.tk_fallback; "VERIFY" -> R.string.tk_verify
     "CLICKED", "PROCESSING" -> R.string.tk_clicked; "LOGIN" -> R.string.tk_login; "CAPTCHA" -> R.string.tk_captcha; "CONFIRM" -> R.string.tk_confirm; "OWNED" -> R.string.tk_owned
     "DONE" -> R.string.tk_done; "AGE" -> R.string.tk_age; "NONE" -> R.string.tk_none; else -> R.string.tk_wait
 })
