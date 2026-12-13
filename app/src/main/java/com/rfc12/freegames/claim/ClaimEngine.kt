@@ -181,12 +181,16 @@ function visibleChallenge(doc){
  var t=document.body?document.body.innerText:'';
  if(location.href.indexOf('/login')>=0) return 'LOGIN';
  if(document.querySelector('#agecheck_form,.agegate_birthday_selector,#app_agegate')) return 'AGE';
- if(/has been added to your account|ha sido añadido a tu cuenta|se ha añadido a tu cuenta|foi adicionado à sua conta|a été ajouté à votre compte|アカウントに追加されました/i.test(t)) return 'DONE';
+ if(/has been added to your account|ha sido añadido a tu cuenta|se ha añadido a tu cuenta|se ha agregado a tu cuenta|ha sido agregado a tu cuenta|foi adicionado à sua conta|a été ajouté à votre compte|アカウントに追加されました/i.test(t)) return 'DONE';
+ if(location.href.indexOf('/freelicense/')>=0 && /added|añadid|agregad|adicionad|ajouté|追加/i.test(t)) return 'DONE';
  if(document.querySelector('.game_area_already_owned')) return 'OWNED';
- var logged=!!document.querySelector('#account_pulldown');
+ // g_AccountID is 0 when signed out (works in the mobile and desktop layouts).
+ var logged=(typeof g_AccountID!=='undefined') ? g_AccountID>0 : !!document.querySelector('#account_pulldown');
+ // Free promos: "Add to account" calls addToCart(subid) on a form that posts to /freelicense/; older ones call AddFreeLicense directly.
+ function freeForm(a){var m=/addToCart\(\s*(\d+)/.exec(a.getAttribute('href')||''); if(!m) return false; var f=document.querySelector('form[name="add_to_cart_'+m[1]+'"]'); return !!f && (f.getAttribute('action')||'').indexOf('/freelicense/')>=0;}
  var as=[].slice.call(document.querySelectorAll('a,button'));
- var b=as.find(function(a){var s=(a.getAttribute('href')||'')+(a.getAttribute('onclick')||'');return /AddFreeLicense|addfreelicense/i.test(s)});
- if(b){ if(!logged) return 'LOGIN'; b.click(); return 'CLICKED'; }
+ var b=as.find(function(a){var s=(a.getAttribute('href')||'')+(a.getAttribute('onclick')||'');return /AddFreeLicense|addfreelicense/i.test(s) || freeForm(a)});
+ if(b){ if(!logged) return 'LOGIN'; if(window.__fgcSteam) return 'WAIT'; window.__fgcSteam=1; b.click(); return 'CLICKED'; }
  if(!logged) return 'LOGIN';
  return 'WAIT';
 })()""".trimIndent()
@@ -284,7 +288,7 @@ function visibleChallenge(doc){
  if(texts.some(function(t){return /^(in library|en la biblioteca|na biblioteca|dans la bibliothèque|ライブラリにあり.*|owned|en propiedad|ver en la biblioteca|view in library|in your library|en tu biblioteca)$/i.test(t)})) return 'OWNED';
  var nav=document.querySelector('egs-navigation');
  if(nav && nav.getAttribute('isloggedin')==='false') return 'LOGIN';
- if(/store\.steampowered\.com/.test(u) && !document.querySelector('#account_pulldown')) return 'LOGIN';
+ if(/store\.steampowered\.com/.test(u) && !((typeof g_AccountID!=='undefined') ? g_AccountID>0 : !!document.querySelector('#account_pulldown'))) return 'LOGIN';
  if(texts.some(function(t){return /^(get|obtener|conseguir|obter|obtenir|入手する|入手|add to account|añadir a la cuenta|agregar a la cuenta|adicionar à conta|ajouter au compte|add to cart|añadir al carro|agregar al carrito)$/i.test(t)})) return 'NOT_OWNED';
  return 'WAIT';
 })()""".trimIndent()
