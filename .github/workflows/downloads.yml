@@ -2,6 +2,7 @@ name: Download counter
 on:
   schedule: [ { cron: '7,22,37,52 * * * *' } ]
   release: { types: [ published ] }
+  workflow_run: { workflows: [ CI ], types: [ completed ] }
   push: { branches: [ main ], paths: [ tools/downloads.mjs, .github/workflows/downloads.yml ] }
   workflow_dispatch:
 permissions: { contents: write }

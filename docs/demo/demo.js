@@ -11,11 +11,11 @@
   const now0 = Date.UTC(2026, 11, 22, 18, 0), H = 36e5; let clock = now0;
   Date.now = () => clock;
   const a = [['e1', 'EPIC', 'Luna', 'CO'], ['s1', 'STEAM', 'Hades', 'CO'], ['s2', 'STEAM', 'Pixel', 'MX'], ['g1', 'GOG', 'Nova', 'ES']].map(([id, store, name, country]) => ({ id, store, name, country, connected: true, autoClaim: true }));
-  const g = [['EPIC:1', 'Órbita perdida', 'space'], ['STEAM:2', 'Flota del norte: paquete inicial', 'sea', 'Flota del norte', true], ['STEAM:3', 'Asfalto rojo', 'race'], ['GOG:4', 'El bosque de cristal', 'wood']]
-    .map(([key, title, x, baseTitle, baseFree], i) => ({ key, store: key.split(':')[0], title, image: A[x], pageUrl: '#', claimUrl: '#', isDlc: !!baseTitle, baseTitle, baseFree, endsAt: now0 + (29 + i * 31) * H }));
+  const g = [['EPIC:1', 'Órbita perdida', 'space'], ['STEAM:2', 'Flota del norte: paquete inicial', 'sea', 'Flota del norte', true], ['STEAM:3', 'Asfalto rojo: coche clásico', 'race', 'Asfalto rojo', false], ['GOG:4', 'El bosque de cristal', 'wood']]
+    .map(([key, title, x, baseTitle, baseFree], i) => ({ key, store: key.split(':')[0], title, image: A[x], pageUrl: '#', claimUrl: '#', isDlc: !!baseTitle, baseTitle, baseFree, baseUrl: '#', baseImage: A[x], basePrices: { CO: 'COL$ 83.999', MX: 'Mex$ 389.99' }, baseDiscounts: { MX: 20 }, endsAt: now0 + (29 + i * 31) * H }));
   const up = { key: 'EPIC:9', store: 'EPIC', title: 'Mystery Game', image: A.space, upcoming: true, startsAt: now0 + 21 * H };
   const jobs = [['e1', 0], ['s1', 1], ['s1', 2], ['s2', 1], ['s2', 2], ['g1', 3]].map(([x, i]) => ({ id: x + '|' + g[i].key, account: x, game: g[i].key }));
-  const state = { settings: { stores: ['EPIC', 'STEAM', 'GOG'], autoClaim: true, intervalHours: 6, notify: true, includeDlc: true, birthDate: '', country: 'CO', language: 'es', autostart: true }, games: [...g, up], records: {}, history: [], accounts: a, lastCheck: now0, lastErrors: [], lastBackground: now0 - 3 * H, lastBackgroundClaimed: 2, version: '0.8.0', busy: {}, update: { status: 'latest' }, claim: null, todo: jobs.map(j => [j.account, j.game]), visible: g.map(x => x.key) };
+  const state = { settings: { stores: ['EPIC', 'STEAM', 'GOG'], autoClaim: true, intervalHours: 6, notify: true, includeDlc: true, birthDate: '', country: 'CO', language: 'es', autostart: true, autoUpdate: true, countryAuto: true, setupNever: false }, setupDone: true, games: [...g, up], records: {}, history: [], accounts: a, lastCheck: now0, lastErrors: [], lastBackground: now0 - 3 * H, lastBackgroundClaimed: 2, version: '0.8.0', busy: {}, update: { status: 'latest' }, claim: null, todo: jobs.map(j => [j.account, j.game]), visible: g.map(x => x.key) };
   const f = {};
   window.demoApi = { now: () => clock, on: (c, x) => { f[c] = x; }, call: async (k, x) => { if (k === 'texts') return window.TEXTS; if (k === 'state') return state; if (k === 'settings') { Object.assign(state.settings, x); f.state(state); } } };
   // film clock: seconds since the queue started
@@ -28,5 +28,6 @@
     const results = Object.fromEntries(jobs.slice(0, i).map(x => [x.id, 'CLAIMED']));
     f.claim({ jobs, results, later: [], current: j?.id ?? null, token, since: now0 + i * D * 1000, finished: !j });
   };
+  window.demoLive = () => f.claim({ jobs, results: { [jobs[0].id]: 'CLAIMED' }, later: [], current: jobs[1].id, token: 'ADDING', since: now0, background: true });
   window.demoState = x => { Object.assign(state, x); f.state(state); };
 })();
