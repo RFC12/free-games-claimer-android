@@ -1,0 +1,128 @@
+{
+ "bg_on": [
+  "Sigue reclamando junto al reloj con la ventana cerrada",
+  "Keeps claiming from the tray with the window closed",
+  "Continua resgatando perto do relógio com a janela fechada",
+  "Continue de réclamer près de l'horloge, fenêtre fermée",
+  "ウィンドウを閉じてもトレイで受け取りを続けます"
+ ],
+ "bg_on_last": [
+  "Sigue reclamando junto al reloj. Última vez: %1$s, %2$s reclamados",
+  "Keeps claiming from the tray. Last run: %1$s, %2$s claimed",
+  "Continua resgatando perto do relógio. Última vez: %1$s, %2$s resgatados",
+  "Continue de réclamer près de l'horloge. Dernier passage : %1$s, %2$s réclamés",
+  "トレイで受け取りを継続中。前回：%1$s、%2$s件"
+ ],
+ "autostart": [
+  "Abrir al iniciar sesión",
+  "Open when I sign in",
+  "Abrir ao iniciar sessão",
+  "Ouvrir à l'ouverture de session",
+  "サインイン時に起動"
+ ],
+ "autostart_sub": [
+  "Arranca oculta junto al reloj, para reclamar sin que hagas nada",
+  "Starts hidden in the tray, so it claims without you doing anything",
+  "Inicia oculto perto do relógio, para resgatar sem você fazer nada",
+  "Démarre masquée près de l'horloge et réclame toute seule",
+  "トレイに隠れて起動し、自動で受け取ります"
+ ],
+ "tray_open": [
+  "Abrir",
+  "Open",
+  "Abrir",
+  "Ouvrir",
+  "開く"
+ ],
+ "tray_check": [
+  "Buscar y reclamar ahora",
+  "Check and claim now",
+  "Buscar e resgatar agora",
+  "Chercher et réclamer maintenant",
+  "今すぐ確認して受け取る"
+ ],
+ "tray_quit": [
+  "Salir",
+  "Quit",
+  "Sair",
+  "Quitter",
+  "終了"
+ ],
+ "tray_hint": [
+  "Sigo trabajando aquí, junto al reloj.",
+  "Still working here, in the tray.",
+  "Continuo trabalhando aqui, perto do relógio.",
+  "Je continue ici, près de l'horloge.",
+  "ここで動作を続けます。"
+ ],
+ "login_wait": [
+  "Inicia sesión en la ventana de %1$s. Se cierra sola al terminar.",
+  "Sign in in the %1$s window. It closes by itself when done.",
+  "Entre na janela da %1$s. Ela fecha sozinha ao terminar.",
+  "Connecte-toi dans la fenêtre %1$s. Elle se ferme toute seule.",
+  "%1$sのウィンドウでログインしてください。完了すると自動で閉じます。"
+ ],
+ "login_ok": [
+  "Cuenta conectada",
+  "Account connected",
+  "Conta conectada",
+  "Compte connecté",
+  "アカウントを接続しました"
+ ],
+ "login_no": [
+  "No se detectó la sesión",
+  "No session detected",
+  "Sessão não detectada",
+  "Aucune session détectée",
+  "ログインを確認できません"
+ ],
+ "window_needs_you": [
+  "Te necesita: %1$s",
+  "Needs you: %1$s",
+  "Precisa de você: %1$s",
+  "Besoin de toi : %1$s",
+  "操作が必要：%1$s"
+ ],
+ "up_ready": [
+  "Versión %1$s lista para instalar",
+  "Version %1$s is ready to install",
+  "Versão %1$s pronta para instalar",
+  "Version %1$s prête à installer",
+  "バージョン%1$sをインストールできます"
+ ],
+ "up_down": [
+  "Descargando la versión %1$s",
+  "Downloading version %1$s",
+  "Baixando a versão %1$s",
+  "Téléchargement de la version %1$s",
+  "バージョン%1$sをダウンロード中"
+ ],
+ "up_checking": [
+  "Buscando actualizaciones",
+  "Checking for updates",
+  "Buscando atualizações",
+  "Recherche de mises à jour",
+  "更新を確認中"
+ ],
+ "stop": [
+  "Detener",
+  "Stop",
+  "Parar",
+  "Arrêter",
+  "停止"
+ ],
+ "date_save": [
+  "Guardar",
+  "Save",
+  "Salvar",
+  "Enregistrer",
+  "保存"
+ ],
+ "nothing_yet": [
+  "Conecta una cuenta para reclamar",
+  "Connect an account to claim",
+  "Conecte uma conta para resgatar",
+  "Connecte un compte pour réclamer",
+  "受け取るにはアカウントを接続"
+ ]
+}

@@ -1,0 +1,31 @@
+{
+  "name": "free-games-claimer-desktop",
+  "productName": "Free Games Claimer",
+  "version": "0.8.0",
+  "description": "Finds and claims free games on Epic Games, Steam and GOG for all your accounts.",
+  "homepage": "https://github.com/RFC12/free-games-claimer-android",
+  "author": { "name": "Roger Florez Camargo", "email": "RFC12@users.noreply.github.com" },
+  "license": "AGPL-3.0-only",
+  "private": true,
+  "main": "src/main.js",
+  "repository": { "type": "git", "url": "https://github.com/RFC12/free-games-claimer-android.git" },
+  "scripts": {
+    "generate": "node tools/generate.mjs",
+    "start": "npm run generate && electron .",
+    "test": "npm run generate && node --test test/core.test.js",
+    "e2e": "electron test/e2e.js",
+    "smoke": "npm run generate && electron . --smoke",
+    "dist": "npm run generate && electron-builder --publish never"
+  },
+  "dependencies": { "electron-updater": "^6.3.9" },
+  "devDependencies": { "electron": "^33.2.1", "electron-builder": "^25.1.8", "flag-icons": "^7.2.3" },
+  "build": {
+    "appId": "com.rfc12.freegames.desktop",
+    "files": [ "src/**", "ui/**", "!ui/demo*", "package.json" ],
+    "directories": { "output": "dist", "buildResources": "build" },
+    "publish": { "provider": "github", "owner": "RFC12", "repo": "free-games-claimer-android" },
+    "win": { "target": [ { "target": "nsis", "arch": [ "x64" ] } ], "icon": "build/icon.png" },
+    "nsis": { "oneClick": true, "perMachine": false, "artifactName": "FreeGamesClaimer-Windows-Setup.${ext}", "deleteAppDataOnUninstall": false },
+    "linux": { "target": [ { "target": "AppImage", "arch": [ "x64" ] }, { "target": "deb", "arch": [ "x64" ] } ], "category": "Game", "icon": "build/icon.png", "artifactName": "FreeGamesClaimer-Linux.${ext}", "maintainer": "RFC12 <RFC12@users.noreply.github.com>" }
+  }
+}

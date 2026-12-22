@@ -8,6 +8,8 @@ adb shell pm grant $PKG android.permission.POST_NOTIFICATIONS
 shot() { sleep "${2:-4}"; adb exec-out screencap -p > "screenshots/$1.png"; }
 SIZE=$(adb shell wm size | grep -oE '[0-9]+x[0-9]+' | tail -1); W=${SIZE%x*}; H=${SIZE#*x}
 BAR_Y=$((H - H*45/1000))
+# The first launch after installing may ignore the language: open it once before the pictures.
+adb shell cmd locale set-app-locales $PKG --locales es; adb shell am start -W -n $PKG/.MainActivity; sleep 15
 for L in es en ja; do
   adb shell cmd locale set-app-locales $PKG --locales $L
   adb shell am force-stop $PKG; adb shell am start -W -n $PKG/.MainActivity; sleep 20

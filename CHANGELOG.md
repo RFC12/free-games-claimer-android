@@ -1,5 +1,11 @@
 # Changelog
 
+## v0.8.0 — 2026-12-22
+- **App nueva para Windows y Linux**: varias cuentas por tienda, región y complementos como en Android, icono junto al reloj, inicio con la sesión y reclamo en segundo plano.
+- **Actualización remota en los tres sistemas** desde GitHub, con verificación antes de instalar.
+- Créditos en Ajustes: idea original para PC de vogler y versión Android y escritorio de Roger Florez Camargo (RFC12).
+- Página de GitHub nueva con video, capturas y botones de descarga.
+
 ## v0.7.0 — 2026-12-22
 - **Reclamo por cuentas rediseñado**: cada cuenta tiene su foto con un anillo de avance, el juego en curso entra y sale con animación y la lista queda agrupada por cuenta. Lo que necesita tu ayuda pasa al final y no frena a las demás cuentas.
 - **Inicio nuevo**: resumen con lo que falta por reclamar, cuentas en tarjetas, filtros por tienda y complementos.

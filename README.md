@@ -1,45 +1,86 @@
-# Free Games Claimer · Android
+<div align="center">
 
-App Android **no oficial** que detecta y reclama juegos gratis de **Epic Games**, **Steam** (juegos que se regalan para quedártelos) y **GOG**, inspirada en [vogler/free-games-claimer](https://github.com/vogler/free-games-claimer).
-Idiomas: Español · English · Português · Français · 日本語.
+<img src="docs/media/banner.svg" width="100%" alt="Free Games Claimer">
 
-## Créditos
-- **Idea original para PC:** [vogler](https://github.com/vogler), con [free-games-claimer](https://github.com/vogler/free-games-claimer).
-- **Versión para Android:** [Roger Florez Camargo (RFC12)](https://github.com/RFC12), con [free-games-claimer-android](https://github.com/RFC12/free-games-claimer-android).
+<a href="https://github.com/RFC12/free-games-claimer-android/releases/latest/download/FreeGamesClaimer-Android.apk"><img src="docs/media/download-android.svg" width="270" alt="Descargar para Android"></a>
+<a href="https://github.com/RFC12/free-games-claimer-android/releases/latest/download/FreeGamesClaimer-Windows-Setup.exe"><img src="docs/media/download-windows.svg" width="270" alt="Descargar para Windows"></a>
+<a href="https://github.com/RFC12/free-games-claimer-android/releases/latest/download/FreeGamesClaimer-Linux.AppImage"><img src="docs/media/download-linux.svg" width="270" alt="Descargar para Linux"></a>
 
-## Capturas (emulador Pixel 6)
-| Inicio | Gratis ahora | Reclamo por cuentas¹ | Ajustes | 日本語 |
-|---|---|---|---|---|
-| ![](docs/screenshots/01_launcher_es.png) | ![](docs/screenshots/02_free_games_es.png) | ![](docs/screenshots/demo_claim.png) | ![](docs/screenshots/05_settings_es.png) | ![](docs/screenshots/01_launcher_ja.png) |
+<a href="https://github.com/RFC12/free-games-claimer-android/releases/latest/download/FreeGamesClaimer-Linux.deb">Paquete .deb para Debian y Ubuntu</a> · <a href="https://github.com/RFC12/free-games-claimer-android/releases">Todas las versiones</a> · <a href="https://github.com/RFC12/free-games-claimer-android/releases/latest/download/SHA256SUMS.txt">SHA-256</a>
 
-¹ Con cuentas y juegos inventados para la demostración; el resto son datos en vivo.
+[![Versión](https://img.shields.io/github/v/release/RFC12/free-games-claimer-android?style=for-the-badge&label=versi%C3%B3n&color=7cf29c&labelColor=141925)](https://github.com/RFC12/free-games-claimer-android/releases/latest)
+[![Descargas](https://img.shields.io/github/downloads/RFC12/free-games-claimer-android/total?style=for-the-badge&label=descargas&color=5cc8ff&labelColor=141925)](https://github.com/RFC12/free-games-claimer-android/releases)
+[![CI](https://img.shields.io/github/actions/workflow/status/RFC12/free-games-claimer-android/android.yml?branch=main&style=for-the-badge&label=pruebas&labelColor=141925)](https://github.com/RFC12/free-games-claimer-android/actions)
+[![AGPL-3.0](https://img.shields.io/badge/licencia-AGPL--3.0-ffb547?style=for-the-badge&labelColor=141925)](LICENSE)
 
-## Descargar
-Última versión en [Releases](https://github.com/RFC12/free-games-claimer-android/releases/latest) (`FreeGamesClaimer-vX.Y.Z.apk`, firmado). La app avisa cuando hay una nueva.
+**Español** · [English](README.en.md)
 
-## Funciones
-- **Varias cuentas por tienda** (Epic, Steam, GOG), cada una con su sesión separada, su foto y su país.
-- **Juegos según la región de cada cuenta**: el país se detecta en la tienda o se elige a mano.
-- **Complementos (DLC)**: indica a qué juego pertenecen; si ese juego falta y es gratis, lo añade primero.
-- **Reclamo automático en segundo plano** con WorkManager: cada 3/6/12/24 h y justo cuando empieza el siguiente regalo anunciado, solo con red y batería suficiente (opcional solo Wi-Fi).
-- **Avance por cuentas en tiempo real**; lo que necesita tu ayuda pasa al final de la cola.
-- Si la tienda pide **captcha o confirmación**, la app se detiene y te deja resolverlo: nunca lo evita ni lo resuelve. Un pedido con un total distinto de cero no se confirma.
-- **Idioma con bandera**: cambia la app, las tiendas y las notificaciones.
-- **Abrir en cualquier navegador** instalado, actualización desde la propia app, historial y borrado total.
+<a href="docs/media/film.mp4"><img src="docs/media/film.webp" width="860" alt="Video de la app reclamando juegos para cuatro cuentas"></a>
 
-## Privacidad
-No guarda contraseñas: inicias sesión en la web oficial de cada tienda y solo quedan sus cookies de sesión en el dispositivo. Sin servidores propios, analíticas ni anuncios. La copia de seguridad de Android está desactivada.
+<sub>El video usa cuentas y juegos inventados. <a href="docs/media/film.mp4">Ver en alta calidad</a></sub>
 
-## Limitaciones
-- Las tiendas cambian sus páginas; los scripts de reclamo pueden necesitar ajustes.
-- Epic suele pedir hCaptcha a navegadores automatizados: tendrás que resolverlo tú.
-- GOG solo tiene sorteos ocasionales; su reclamo es experimental.
-- Varias cuentas de la misma tienda requieren un Android System WebView reciente.
-- Algunas marcas de teléfono frenan las apps cerradas: permite la batería sin límite y el inicio automático desde Ajustes.
-- Usa la app con tus cuentas y respeta los términos de cada tienda.
+</div>
 
-## Compilar
-`./gradlew testDebugUnitTest lintDebug assembleDebug` (JDK 17, Android SDK 35).
+## 🎁 Qué hace
 
-## Licencia
-AGPL-3.0, como el proyecto original. No afiliado a Epic Games, Valve ni CD PROJEKT.
+Busca los juegos que Epic Games, Steam y GOG regalan para siempre y los añade a la biblioteca de cada una de tus cuentas, también con la ventana cerrada.
+
+| Tienda | Juegos | Complementos | Cómo reclama |
+|---|:-:|:-:|---|
+| 🚀 **Epic Games** | ✅ | ✅ | Solo, salvo que Epic pida un captcha: entonces lo confirmas tú |
+| 🎮 **Steam** | ✅ | ✅ | Solo, en unos segundos |
+| 🌌 **GOG** | ✅ | ✅ | Experimental: GOG regala juegos pocas veces al año |
+
+- 👥 **Varias cuentas por tienda**, cada una con su sesión separada y su avance en pantalla.
+- 🌎 **Región de cada cuenta**: solo muestra y reclama lo que se regala en su país.
+- 🧩 **Complementos con su juego**: si te falta el juego y es gratis, lo añade antes; si es de pago, te avisa.
+- 🌙 **Segundo plano**: revisa cada pocas horas y justo cuando empieza el siguiente regalo anunciado.
+- 🔄 **Actualización remota**: detecta la versión nueva en GitHub, la descarga, la verifica y la instala con un clic.
+- 🗣️ **Cinco idiomas**: español, English, português, français, 日本語.
+
+## 🖼️ Capturas
+
+| 🖥️ Windows y Linux: inicio | 🖥️ Reclamo por cuentas |
+|---|---|
+| ![](docs/screenshots/desktop_home.png) | ![](docs/screenshots/desktop_claim.png) |
+
+| 📱 Android: gratis ahora | 📱 Complementos | 📱 Reclamo por cuentas | 📱 Ajustes |
+|---|---|---|---|
+| ![](docs/screenshots/02_free_games_es.png) | ![](docs/screenshots/03_more_es.png) | ![](docs/screenshots/demo_claim.png) | ![](docs/screenshots/05_settings_es.png) |
+
+## ⬇️ Instalar
+
+| Sistema | Pasos |
+|---|---|
+| **Android** | Abre el APK y permite instalar desde tu navegador. Si Play Protect lo pide, pulsa «Analizar app». |
+| **Windows** | Abre el instalador. Todavía no tiene certificado de pago, así que SmartScreen puede avisar: «Más información» y luego «Ejecutar de todas formas». |
+| **Linux** | `chmod +x FreeGamesClaimer-Linux.AppImage && ./FreeGamesClaimer-Linux.AppImage` o instala el `.deb` |
+
+En Windows y Linux la app queda junto al reloj al cerrar la ventana y arranca sola al iniciar sesión (se puede desactivar en Ajustes).
+
+## 🔒 Privacidad y límites
+
+- Inicias sesión en la web oficial de cada tienda. La app no ve ni guarda contraseñas; las sesiones quedan en tu dispositivo. No hay servidores propios, analíticas ni anuncios.
+- No resuelve ni evita captchas: si aparece uno, te muestra la página y sigue cuando terminas.
+- No confirma ningún pedido con un total distinto de cero.
+- Las tiendas cambian sus páginas y pueden limitar la automatización o las cuentas múltiples. Revisa sus condiciones; el uso es responsabilidad tuya.
+
+## 🛠️ Compilar
+
+```bash
+./gradlew testDebugUnitTest lintDebug assembleDebug   # Android (JDK 17, SDK 35)
+cd desktop && npm ci && npm test && npm start          # Windows / Linux (Node 22)
+npm run dist                                           # instaladores
+python3 tools/film/film.py                             # video del README
+```
+
+Android y escritorio comparten los scripts de las tiendas y las traducciones: al compilar, el escritorio los extrae del código de Android.
+
+## 🙌 Créditos
+
+| | |
+|---|---|
+| 💡 **Idea original para PC** | [vogler](https://github.com/vogler) · [free-games-claimer](https://github.com/vogler/free-games-claimer) |
+| 📱 **Versión Android y escritorio** | [Roger Florez Camargo · RFC12](https://github.com/RFC12) |
+
+Banderas: [flag-icons](https://github.com/lipis/flag-icons) (MIT). Licencia [AGPL-3.0](LICENSE), como el proyecto original. Sin relación con Epic Games, Valve ni GOG.
