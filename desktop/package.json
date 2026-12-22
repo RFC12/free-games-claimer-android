@@ -11,6 +11,7 @@
   "repository": { "type": "git", "url": "https://github.com/RFC12/free-games-claimer-android.git" },
   "scripts": {
     "generate": "node tools/generate.mjs",
+    "web": "npm run generate && node tools/web-demo.mjs",
     "start": "npm run generate && electron .",
     "test": "npm run generate && node --test test/core.test.js",
     "e2e": "electron test/e2e.js",

@@ -2,6 +2,8 @@
 
 <img src="docs/media/banner.svg" width="100%" alt="Free Games Claimer">
 
+### 🌐 [Abrir la página web, con demostración en vivo](https://rfc12.github.io/free-games-claimer-android/)
+
 <a href="https://github.com/RFC12/free-games-claimer-android/releases/latest/download/FreeGamesClaimer-Android.apk"><img src="docs/media/download-android.svg" width="270" alt="Descargar para Android"></a>
 <a href="https://github.com/RFC12/free-games-claimer-android/releases/latest/download/FreeGamesClaimer-Windows-Setup.exe"><img src="docs/media/download-windows.svg" width="270" alt="Descargar para Windows"></a>
 <a href="https://github.com/RFC12/free-games-claimer-android/releases/latest/download/FreeGamesClaimer-Linux.AppImage"><img src="docs/media/download-linux.svg" width="270" alt="Descargar para Linux"></a>
