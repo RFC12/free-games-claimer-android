@@ -289,7 +289,7 @@ private fun CurrentJob(job: Job, ui: ClaimUi) {
     val (a, g) = job
     // Slow camera push on the artwork while it is being claimed.
     val zoom by rememberInfiniteTransition(label = "z").animateFloat(initialValue = 1f, targetValue = 1.12f, animationSpec = infiniteRepeatable(tween(7000), RepeatMode.Reverse), label = "zoom")
-    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(26.dp)).background(MaterialTheme.colorScheme.surface).aurora(g.store.color(), Palette.Accent2)) {
+    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(26.dp)).background(MaterialTheme.colorScheme.surface)) {
         Box {
             Box(Modifier.fillMaxWidth().aspectRatio(2.14f).clip(RoundedCornerShape(topStart = 26.dp, topEnd = 26.dp))) { GameImage(g, Modifier.fillMaxSize().graphicsLayer { scaleX = zoom; scaleY = zoom }) }
             Box(Modifier.matchParentSize().background(Brush.verticalGradient(0.5f to Color.Transparent, 1f to MaterialTheme.colorScheme.surface)))
