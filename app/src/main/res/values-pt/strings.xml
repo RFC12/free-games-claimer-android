@@ -91,7 +91,7 @@
     <string name="wipe">Apagar tudo e sair</string>
     <string name="wipe_body">Todas as sessões serão encerradas e o histórico e ajustes deste app apagados.</string>
     <string name="about">Sobre</string>
-    <string name="about_body">Versão Android inspirada no free-games-claimer de vogler (AGPL-3.0). Código aberto sob AGPL-3.0.</string>
+    <string name="about_body">Ideia original para PC: vogler, free-games-claimer.\nVersão para Android: Roger Florez Camargo (RFC12).\nCódigo aberto sob AGPL-3.0.</string>
     <string name="channel_games">Jogos grátis</string>
     <string name="channel_work">Tarefas em segundo plano</string>
     <string name="claim_now">Resgatar agora</string>

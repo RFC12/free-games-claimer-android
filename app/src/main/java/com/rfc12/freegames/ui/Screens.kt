@@ -365,7 +365,10 @@ fun SettingsScreen(vm: AppViewModel) {
         Group(stringResource(R.string.about)) {
             Text("v" + BuildConfig.VERSION_NAME + " · AGPL-3.0", style = MaterialTheme.typography.labelLarge)
             Text(stringResource(R.string.about_body), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            TextButton({ Browsers.open(context, "https://github.com/RFC12/free-games-claimer-android", st.browserPackage) }) { Text("GitHub") }
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedButton({ Browsers.open(context, "https://github.com/vogler/free-games-claimer", st.browserPackage) }) { Text("vogler · PC") }
+                OutlinedButton({ Browsers.open(context, "https://github.com/RFC12/free-games-claimer-android", st.browserPackage) }) { Text("RFC12 · Android") }
+            }
         }
     }
     if (pick) BrowserPicker(onDismiss = { pick = false }) { pkg -> vm.settings { it.copy(browserPackage = pkg) }; pick = false }

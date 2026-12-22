@@ -8,6 +8,7 @@
 - **Segundo plano**: revisa justo cuando empieza el siguiente regalo anunciado, admite cada 3 horas, reparte las colas largas y no repite avisos. Botones para quitar el límite de batería y abrir el inicio automático del teléfono.
 - **Idioma con bandera** en la pantalla de inicio: cambia la app, las tiendas y las notificaciones.
 - Steam: la biblioteca de cada cuenta se comprueba en una sola consulta.
+- Créditos en Ajustes: idea original para PC de vogler y versión para Android de Roger Florez Camargo (RFC12).
 - Seguridad: un pedido de Epic que muestre un total distinto de cero no se confirma nunca.
 
 ## v0.6.1 — 2026-12-13

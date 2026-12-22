@@ -91,7 +91,7 @@
     <string name="wipe">Borrar todo y cerrar sesiones</string>
     <string name="wipe_body">Se cerrarán todas las sesiones y se borrarán historial y ajustes de esta app.</string>
     <string name="about">Acerca de</string>
-    <string name="about_body">Versión para Android inspirada en free-games-claimer de vogler (AGPL-3.0). Código abierto bajo AGPL-3.0.</string>
+    <string name="about_body">Idea original para PC: vogler, free-games-claimer.\nVersión para Android: Roger Florez Camargo (RFC12).\nCódigo abierto bajo AGPL-3.0.</string>
     <string name="channel_games">Juegos gratis</string>
     <string name="channel_work">Tareas en segundo plano</string>
     <string name="claim_now">Reclamar ahora</string>
