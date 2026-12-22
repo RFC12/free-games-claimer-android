@@ -7,8 +7,9 @@ const here = dirname(fileURLToPath(import.meta.url)), root = join(here, '..'), a
 
 const kt = readFileSync(join(android, 'java/com/rfc12/freegames/claim/ClaimEngine.kt'), 'utf8');
 const scripts = {};
-for (const n of ['EPIC_SCRIPT', 'VISIBLE_CHALLENGE', 'STEAM_SCRIPT', 'GOG_SCRIPT', 'NAME_SCRIPT', 'AVATAR_SCRIPT', 'COUNTRY_SCRIPT', 'EPIC_FRAME_SCRIPT', 'OWNED_SCRIPT']) {
+for (const n of ['EPIC_SCRIPT', 'VISIBLE_CHALLENGE', 'STEAM_SCRIPT', 'GOG_SCRIPT', 'NAME_SCRIPT', 'AVATAR_SCRIPT', 'COUNTRY_SCRIPT', 'EPIC_FRAME_SCRIPT', 'OWNED_SCRIPT', 'BASE_SCRIPT']) {
   const m = new RegExp(`val ${n} = """([\\s\\S]*?)"""`).exec(kt);
+  if (m) m[1] = m[1].replaceAll("${'$'}", '$'); // Kotlin's way of writing a dollar sign
   if (!m) throw new Error(`${n} not found in ClaimEngine.kt`);
   new Function('return ' + (n === 'VISIBLE_CHALLENGE' ? `(function(){${m[1]}})` : m[1].trim().replace(/;$/, ''))); // syntax check only, never run here
   scripts[n] = m[1].trim();

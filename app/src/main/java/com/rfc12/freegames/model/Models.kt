@@ -55,6 +55,8 @@ data class FreeGame(
     /** Price of a paid base game by store country, already formatted by the store ("COL$ 83.999"), and its discount. */
     val basePrices: Map<String, String> = emptyMap(),
     val baseDiscounts: Map<String, Int> = emptyMap(),
+    /** When the base game's page was read, by country (Epic shows its price only there). */
+    val baseReadAt: Map<String, Long> = emptyMap(),
     /** Store countries where this offer was seen. Empty = everywhere (data saved by older versions). */
     val countries: Set<String> = emptySet(),
 ) {

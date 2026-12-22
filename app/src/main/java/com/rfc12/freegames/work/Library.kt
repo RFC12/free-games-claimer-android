@@ -59,6 +59,12 @@ object Library {
             if (mine.isEmpty()) continue
             withWeb(engine, a) { web ->
                 val quick = if (a.store == Store.STEAM) engine.steamOwned(web, mine) else null
+                // Epic only shows the game an add-on needs, and its price, on that game's page.
+                val cc = Repo.countryOf(s, a); val now = System.currentTimeMillis()
+                if (a.store == Store.EPIC) for (g in mine.filter { it.baseUrl != null && now - (it.baseReadAt[cc] ?: 0) > 12 * 3_600_000L }) {
+                    val info = engine.readBase(web, g) ?: continue
+                    repo.update { st -> st.copy(games = st.games.map { if (it.key == g.key) ClaimEngine.withBase(it, info, cc, now) else it }) }
+                }
                 for (g in mine) {
                     val state = if (quick != null && !g.key.startsWith("STEAM:bundle:")) (if (g.key in quick) "OWNED" else "NOT_OWNED") else engine.checkOwned(web, g)
                     if (!apply(repo, engine, web, a, g, state)) break

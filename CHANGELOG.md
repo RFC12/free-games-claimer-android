@@ -8,7 +8,7 @@
 - **Reclamo automático inmediato** en cuanto aparece algo pendiente, con una tarjeta en vivo que muestra el juego, la cuenta y el paso.
 - **Actualizaciones inteligentes**: la versión nueva se descarga sola, avisa dentro de la app y se instala cuando no la estás usando.
 - **Ventana de configuración** al abrir si falta activar algo, con «Ver después» y «No mostrar más».
-- **Precio del juego que falta**: si un complemento es de un juego de pago, se ve ese juego con su precio en la moneda de cada cuenta y su descuento, con enlace a la tienda.
+- **Precio del juego que falta**: si un complemento es de un juego de pago, se ve ese juego con su precio en la moneda de cada cuenta y su descuento, con enlace a la tienda. En Steam y en Epic.
 - Efectos nuevos: luces en movimiento, brillos, entradas animadas, halo en la cuenta activa y confeti al terminar.
 
 ## v0.8.1 — 2026-12-22

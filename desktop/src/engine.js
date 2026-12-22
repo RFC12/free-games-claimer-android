@@ -138,6 +138,16 @@ async function checkOwned(w, state, game) {
   return 'UNKNOWN';
 }
 
+/** Opens the page of an add-on's base game with this account's session and reads its state and price. */
+async function readBase(w, game) {
+  await load(w, game.baseUrl);
+  for (let i = 0; i < 12; i++) {
+    await sleep(1200); const [state, price, off, image, title] = (await run(w, S.BASE_SCRIPT)).split('¦');
+    if (title !== undefined && state !== 'WAIT') return { state, price, discount: +off || 0, image: /^https:/.test(image) ? image : null, title };
+  }
+  return null;
+}
+
 /** Whole Steam library in one request; null when it could not be read. */
 async function steamOwned(w, games) {
   if (!await load(w, STORES.STEAM.account)) return null;
@@ -165,4 +175,4 @@ async function checkAccount(account) {
 }
 
 const signOut = account => session.fromPartition(partition(account)).clearStorageData();
-module.exports = { ATTENTION, openWindow, load, claimWithBase, checkOwned, steamOwned, checkAccount, restoreSession, keepSession, signOut, scriptFor };
+module.exports = { ATTENTION, openWindow, load, claimWithBase, checkOwned, readBase, steamOwned, checkAccount, restoreSession, keepSession, signOut, scriptFor };

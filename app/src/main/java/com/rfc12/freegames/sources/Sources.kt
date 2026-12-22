@@ -157,6 +157,12 @@ object Sources {
         baseFree = base?.isFree, baseImage = base?.image,
     )
 
+    /** A new list from the store does not carry what was read on Epic's base-game pages: keep it. */
+    fun keepBase(fresh: List<FreeGame>, old: List<FreeGame>): List<FreeGame> {
+        val by = old.filter { it.baseReadAt.isNotEmpty() }.associateBy { it.key }
+        return fresh.map { g -> by[g.key]?.takeIf { it.baseUrl != null && g.baseUrl != null }?.let { o -> g.copy(baseFree = o.baseFree, baseTitle = o.baseTitle, baseImage = o.baseImage, basePrices = o.basePrices, baseDiscounts = o.baseDiscounts, baseReadAt = o.baseReadAt) } ?: g }
+    }
+
     /** Same offer seen from several countries: one entry with all of them. */
     fun merge(games: List<FreeGame>): List<FreeGame> =
         games.groupBy { it.key }.values.map { same -> same.first().copy(countries = same.flatMap { it.countries }.toSet()) }

@@ -156,7 +156,7 @@ class CheckWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx,
         val after = repo.update { s ->
             // Keep games from stores that failed this time, replace the rest.
             val kept = s.games.filter { it.store in res.failedStores }
-            s.copy(games = res.games + kept, lastCheck = System.currentTimeMillis(), lastErrors = res.failedStores)
+            s.copy(games = Sources.keepBase(res.games, s.games) + kept, lastCheck = System.currentTimeMillis(), lastErrors = res.failedStores)
         }
         val fresh = Repo.pendingGames(after).filter { it.key !in after.seen }
         repo.update { it.copy(seen = it.seen + after.games.filter { g -> g.kind == GameKind.FREE_TO_KEEP }.map { g -> g.key }) }

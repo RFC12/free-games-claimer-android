@@ -91,7 +91,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         val res = Sources.fetchAll(Repo.countries(repo.current()))
         val now = repo.update { st ->
             val kept = st.games.filter { it.store in res.failedStores }
-            st.copy(games = res.games + kept, lastCheck = System.currentTimeMillis(), lastErrors = res.failedStores, seen = st.seen + res.games.filter { it.kind == com.rfc12.freegames.model.GameKind.FREE_TO_KEEP }.map { it.key })
+            st.copy(games = Sources.keepBase(res.games, st.games) + kept, lastCheck = System.currentTimeMillis(), lastErrors = res.failedStores, seen = st.seen + res.games.filter { it.kind == com.rfc12.freegames.model.GameKind.FREE_TO_KEEP }.map { it.key })
         }
         Scheduler.atNextGiveaway(getApplication(), now)
         refreshing.value = false

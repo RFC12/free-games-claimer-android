@@ -66,6 +66,16 @@ function parseGog(body) {
   });
 }
 
+/** Adds what an Epic base game's page said to its add-on, for one country. */
+const withBase = (g, i, c, now) => {
+  const x = { ...g, baseFree: i.state === 'OWNED' ? g.baseFree : i.state === 'FREE', baseTitle: i.title || g.baseTitle, baseImage: i.image || g.baseImage, basePrices: { ...g.basePrices }, baseDiscounts: { ...g.baseDiscounts }, baseReadAt: { ...g.baseReadAt, [c]: now } };
+  if (i.price) x.basePrices[c] = i.price; else delete x.basePrices[c];
+  if (i.discount) x.baseDiscounts[c] = i.discount; else delete x.baseDiscounts[c];
+  return x;
+};
+/** A new list from the store does not carry what was read on those pages: keep it. */
+const keepBase = (fresh, old) => fresh.map(g => { const o = old.find(x => x.key === g.key && x.baseReadAt); return o && g.baseUrl ? { ...g, baseFree: o.baseFree, baseTitle: o.baseTitle, baseImage: o.baseImage, basePrices: o.basePrices, baseDiscounts: o.baseDiscounts, baseReadAt: o.baseReadAt } : g; });
+
 const merge = games => { const m = new Map(); for (const g of games) { const x = m.get(g.key); if (x) x.countries = [...new Set([...x.countries, ...g.countries])]; else m.set(g.key, { ...g }); } return [...m.values()]; };
 
 /** Country of the connection, as Steam's own page reports it (no other service involved). */
@@ -99,4 +109,4 @@ async function fetchAll(state, byStore, fetcher = fetch) {
   }
   return { games, failed };
 }
-module.exports = { parseEpic, parseSteam, parseSteamDetails, enrich, parseGog, merge, titleFromSlug, detectCountry, fetchAll };
+module.exports = { parseEpic, parseSteam, parseSteamDetails, enrich, parseGog, merge, titleFromSlug, detectCountry, withBase, keepBase, fetchAll };

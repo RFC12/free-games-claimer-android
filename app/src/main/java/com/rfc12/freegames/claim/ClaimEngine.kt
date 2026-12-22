@@ -376,6 +376,39 @@ function visibleChallenge(doc){
  return 'WAIT';
 })()""".trimIndent()
 
+        /**
+         * Epic game page, read-only: "state¦final price¦discount¦image¦title". The price is the one the store shows
+         * to this account, so it already is in its region's currency.
+         */
+        val BASE_SCRIPT = """
+(function(){
+ function vis(x){return x.offsetParent!==null;}
+ var bs=[].slice.call(document.querySelectorAll('button,a[role="button"]')).filter(vis), st='WAIT', price='', off='';
+ function has(re){return bs.find(function(x){return re.test((x.innerText||'').trim())});}
+ if(has(/^(in library|en la biblioteca|na biblioteca|dans la bibliothèque|ライブラリにあり.*|owned|en propiedad)$/i)) st='OWNED';
+ else if(has(/^(get|obtener|conseguir|obter|obtenir|入手する|入手)$/i)) st='FREE';
+ else { var b=has(/^(buy now|comprar ahora|comprar agora|acheter( maintenant)?|今すぐ購入|pre-?purchase|reservar|precompra.*|pré-?(venda|achat|commander).*|予約購入)$/i);
+  for(var e=b,k=0;e&&k<8&&!price;k++,e=e.parentElement){
+   var l=(e.innerText||'').split('\n').map(function(x){return x.trim()}), p=l.filter(function(x){return x.length<24 && /\d/.test(x) && !/[*%]${'$'}/.test(x) && /^([^\d\s]{1,4}\s?\d[\d.,\s]*|\d[\d.,\s]*[^\d\s:]{1,4})${'$'}/.test(x)});
+   if(p.length){ price=p[p.length-1]; var d=l.map(function(x){return /^-\s?(\d+)\s?%${'$'}/.exec(x)}).find(Boolean); off=d?d[1]:''; st='PAID'; }
+  } }
+ var og=document.querySelector('meta[property="og:image"]');
+ return [st,price,off,og?og.content:'',document.title.split(' | ')[0]].join('¦');
+})()""".trimIndent()
+
+        data class BaseInfo(val state: String, val price: String, val discount: Int, val image: String, val title: String)
+
+        fun parseBase(s: String): BaseInfo? = s.split('¦').takeIf { it.size == 5 }?.let { BaseInfo(it[0], it[1], it[2].toIntOrNull() ?: 0, it[3].takeIf { u -> u.startsWith("https://") }.orEmpty(), it[4].trim()) }
+
+        /** Adds what the base game's page said to an add-on, for one country. */
+        fun withBase(g: FreeGame, i: BaseInfo, country: String, now: Long): FreeGame = g.copy(
+            baseFree = if (i.state == "OWNED") g.baseFree else i.state == "FREE",
+            baseTitle = i.title.ifBlank { g.baseTitle.orEmpty() }, baseImage = i.image.ifBlank { null } ?: g.baseImage,
+            basePrices = if (i.price.isBlank()) g.basePrices - country else g.basePrices + (country to i.price),
+            baseDiscounts = if (i.discount == 0) g.baseDiscounts - country else g.baseDiscounts + (country to i.discount),
+            baseReadAt = g.baseReadAt + (country to now),
+        )
+
         val DIAG_SCRIPT = """
 (function(){
  function lab(d){return [].slice.call(d.querySelectorAll('button,a[role="button"]')).filter(function(x){return x.offsetParent!==null}).slice(0,25).map(function(x){return (x.innerText||'').trim().slice(0,30)+(x.disabled?'(off)':'')}).filter(Boolean).join(' | ');}
@@ -519,6 +552,17 @@ function visibleChallenge(doc){
         if (added.status != ClaimStatus.CLAIMED && added.status != ClaimStatus.ALREADY_OWNED) return first
         val second = run(game)
         return if (second.status == ClaimStatus.CLAIMED) second.copy(detail = "with_base") else second
+    }
+
+    /** Opens the page of an add-on's base game with this account's session and reads its state and price. */
+    suspend fun readBase(web: WebView, game: FreeGame): BaseInfo? {
+        load(web, game.baseUrl ?: return null)
+        repeat(12) {
+            delay(1200)
+            val i = parseBase(eval(web, BASE_SCRIPT).replace("\\/", "/"))
+            if (i != null && i.state != "WAIT") return i
+        }
+        return null
     }
 
     /** Whole Steam library in one request: which of [games] the account already owns. Null when it could not be read. */

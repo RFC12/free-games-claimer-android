@@ -224,4 +224,13 @@ class ClaimLogicTest {
         assertEquals("CO", com.rfc12.freegames.data.Region.fromHeaders(listOf("a=1", "steamCountry=CO%7Cae11; path=/; secure")))
         assertEquals(null, com.rfc12.freegames.data.Region.fromHeaders(listOf("other=XX")))
     }
+
+    @Test fun epicBaseGamePriceIsKept() {
+        val g = com.rfc12.freegames.model.FreeGame("EPIC:7", Store.EPIC, "Skin", "u", "u", isDlc = true, baseUrl = "https://b", baseTitle = "Slug")
+        val i = ClaimEngine.parseBase("PAID¦59.950 COP¦50¦https://img/a¦Real Name")!!
+        val w = ClaimEngine.withBase(g, i, "CO", 9L)
+        assertEquals(false, w.baseFree); assertEquals("59.950 COP", w.basePrices["CO"]); assertEquals(50, w.baseDiscounts["CO"]); assertEquals("Real Name", w.baseTitle)
+        assertEquals("59.950 COP", Sources.keepBase(listOf(g), listOf(w)).single().basePrices["CO"])
+        assertEquals(null, ClaimEngine.parseBase("x"))
+    }
 }

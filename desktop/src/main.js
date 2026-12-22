@@ -1,7 +1,7 @@
 'use strict';
 const { app, BrowserWindow, Tray, Menu, Notification, ipcMain, nativeImage, shell, powerMonitor } = require('electron');
 const fs = require('node:fs'), path = require('node:path'), crypto = require('node:crypto');
-const M = require('./model'), { fetchAll, detectCountry } = require('./sources'), E = require('./engine');
+const M = require('./model'), { fetchAll, detectCountry, withBase, keepBase } = require('./sources'), E = require('./engine');
 const TEXT = require('../ui/strings.json');
 
 const SMOKE = process.argv.includes('--smoke'), HIDDEN = process.argv.includes('--hidden');
@@ -48,7 +48,7 @@ async function refresh() {
   try {
     if (state.settings.countryAuto) { const c = await detectCountry(); if (c) state.settings.country = c; }
     const r = await fetchAll(state, M.countries(state)), kept = state.games.filter(g => r.failed.includes(g.store));
-    state.games = [...r.games, ...kept]; state.lastErrors = r.failed;
+    state.games = [...keepBase(r.games, state.games), ...kept]; state.lastErrors = r.failed;
     if (r.games.length || !r.failed.length) state.lastCheck = Date.now();
     const fresh = M.pendingGames(state).filter(g => !state.seen.includes(g.key));
     state.seen = [...new Set([...state.seen, ...fresh.map(g => g.key)])].slice(-2000);
@@ -67,6 +67,11 @@ async function syncLibraries() {
       const mine = M.pendingGames(state).filter(g => g.store === a.store && M.availableIn(g, M.countryOf(state, a))); if (!mine.length) continue;
       const w = E.openWindow(a);
       try {
+        // Epic only shows the game an add-on needs, and its price, on that game's page.
+        const cc = M.countryOf(state, a), now = Date.now();
+        if (a.store === 'EPIC') for (const g of mine.filter(x => x.baseUrl && now - (x.baseReadAt?.[cc] || 0) > 12 * M.HOUR)) {
+          const i = await E.readBase(w, g); if (i) { state.games = state.games.map(x => x.key === g.key ? withBase(x, i, cc, now) : x); save(); }
+        }
         const quick = a.store === 'STEAM' ? await E.steamOwned(w, mine) : null;
         for (const g of mine) {
           const r = quick && !g.key.startsWith('STEAM:bundle') ? (quick.has(g.key) ? 'OWNED' : 'NOT_OWNED') : await E.checkOwned(w, state, g);
