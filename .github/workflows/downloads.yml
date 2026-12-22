@@ -1,0 +1,23 @@
+name: Download counter
+on:
+  schedule: [ { cron: '7,22,37,52 * * * *' } ]
+  release: { types: [ published ] }
+  push: { branches: [ main ], paths: [ tools/downloads.mjs, .github/workflows/downloads.yml ] }
+  workflow_dispatch:
+permissions: { contents: write }
+concurrency: downloads
+jobs:
+  count:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: Count and save in the "stats" branch (always a single commit)
+        env: { GITHUB_TOKEN: "${{ github.token }}" }
+        run: |
+          mkdir /tmp/stats
+          if git fetch -q --depth 1 origin stats; then git archive FETCH_HEAD | tar -x -C /tmp/stats; fi
+          node tools/downloads.mjs /tmp/stats
+          cd /tmp/stats && git init -q -b stats && git add -A
+          git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit -qm "Download counts"
+          git push -qf "https://x-access-token:${GITHUB_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" stats

@@ -11,9 +11,15 @@
 <a href="https://github.com/RFC12/free-games-claimer-android/releases/latest/download/FreeGamesClaimer-Linux.deb">`.deb` package for Debian and Ubuntu</a> · <a href="https://github.com/RFC12/free-games-claimer-android/releases">All versions</a> · <a href="https://github.com/RFC12/free-games-claimer-android/releases/latest/download/SHA256SUMS.txt">SHA-256</a>
 
 [![Version](https://img.shields.io/github/v/release/RFC12/free-games-claimer-android?style=for-the-badge&label=version&color=7cf29c&labelColor=141925)](https://github.com/RFC12/free-games-claimer-android/releases/latest)
-[![Downloads](https://img.shields.io/github/downloads/RFC12/free-games-claimer-android/total?style=for-the-badge&label=downloads&color=5cc8ff&labelColor=141925)](https://github.com/RFC12/free-games-claimer-android/releases)
 [![CI](https://img.shields.io/github/actions/workflow/status/RFC12/free-games-claimer-android/android.yml?branch=main&style=for-the-badge&label=tests&labelColor=141925)](https://github.com/RFC12/free-games-claimer-android/actions)
 [![AGPL-3.0](https://img.shields.io/badge/license-AGPL--3.0-ffb547?style=for-the-badge&labelColor=141925)](LICENSE)
+
+<a href="https://rfc12.github.io/free-games-claimer-android/#descargar"><img alt="Total downloads" src="https://img.shields.io/endpoint?style=for-the-badge&cacheSeconds=300&url=https%3A%2F%2Fraw.githubusercontent.com%2FRFC12%2Ffree-games-claimer-android%2Fstats%2Ftotal.json&label=downloads"></a>
+<a href="https://rfc12.github.io/free-games-claimer-android/#descargar"><img alt="Android" src="https://img.shields.io/endpoint?style=for-the-badge&cacheSeconds=300&url=https%3A%2F%2Fraw.githubusercontent.com%2FRFC12%2Ffree-games-claimer-android%2Fstats%2Fandroid.json"></a>
+<a href="https://rfc12.github.io/free-games-claimer-android/#descargar"><img alt="Windows" src="https://img.shields.io/endpoint?style=for-the-badge&cacheSeconds=300&url=https%3A%2F%2Fraw.githubusercontent.com%2FRFC12%2Ffree-games-claimer-android%2Fstats%2Fwindows.json"></a>
+<a href="https://rfc12.github.io/free-games-claimer-android/#descargar"><img alt="Linux" src="https://img.shields.io/endpoint?style=for-the-badge&cacheSeconds=300&url=https%3A%2F%2Fraw.githubusercontent.com%2FRFC12%2Ffree-games-claimer-android%2Fstats%2Flinux.json"></a>
+
+<sub>Real installer downloads according to GitHub, updates included. <a href="https://rfc12.github.io/free-games-claimer-android/#descargar">Live counter</a></sub>
 
 [Español](README.md) · **English**
 
