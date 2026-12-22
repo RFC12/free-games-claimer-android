@@ -23,6 +23,7 @@ import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -154,7 +155,7 @@ fun AccountAvatar(a: Account, size: Int = 40, badge: Boolean = true) {
         }
         val b = (size * 0.42f).dp
         if (badge) Box(Modifier.size(b).align(Alignment.BottomEnd).clip(CircleShape).background(MaterialTheme.colorScheme.background).padding(1.5.dp).clip(CircleShape).background(a.store.color()), contentAlignment = Alignment.Center) {
-            Text(when (a.store) { Store.EPIC -> "E"; Store.STEAM -> "S"; Store.GOG -> "G" }, color = Color.Black, fontWeight = FontWeight.Black, fontSize = (size * 0.24f).sp)
+            Text(when (a.store) { Store.EPIC -> "E"; Store.STEAM -> "S"; Store.GOG -> "G" }, color = Color.Black, fontWeight = FontWeight.Black, fontSize = (if (size >= 40) size * 0.22f else 0.1f).sp)
         }
     }
 }
@@ -380,7 +381,7 @@ fun SettingsScreen(vm: AppViewModel) {
 
 @Composable
 fun Group(title: String, content: @Composable () -> Unit) {
-    Card(colors = CardDefaults.cardColors(MaterialTheme.colorScheme.surface), shape = RoundedCornerShape(20.dp)) {
+    Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(MaterialTheme.colorScheme.surface), shape = RoundedCornerShape(20.dp)) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = Palette.Accent)
             content()
@@ -409,14 +410,14 @@ fun UpdateDialog(vm: AppViewModel) {
         is UpdateResult.Available -> AlertDialog(
             onDismissRequest = { if (st !is com.rfc12.freegames.data.UpdateState.Downloading && st !is com.rfc12.freegames.data.UpdateState.Installing) vm.update.value = null },
             title = { Text(stringResource(R.string.update_title)) },
-            text = { Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            text = { Column(Modifier.heightIn(max = 340.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(stringResource(R.string.update_body, u.info.version, BuildConfig.VERSION_NAME))
                 when (val x = st) {
                     is com.rfc12.freegames.data.UpdateState.Downloading -> { Text(stringResource(R.string.update_downloading, (x.progress * 100).toInt())); androidx.compose.material3.LinearProgressIndicator(progress = { x.progress }, modifier = Modifier.fillMaxWidth()) }
                     com.rfc12.freegames.data.UpdateState.Installing -> { Text(stringResource(R.string.update_installing)); androidx.compose.material3.LinearProgressIndicator(Modifier.fillMaxWidth()) }
                     com.rfc12.freegames.data.UpdateState.NeedsPermission -> Text(stringResource(R.string.update_permission), color = Palette.Warn)
                     is com.rfc12.freegames.data.UpdateState.Error -> Text(stringResource(R.string.update_failed, x.reason), color = Palette.Error)
-                    else -> if (u.info.notes.isNotBlank()) Text(u.info.notes, style = MaterialTheme.typography.bodySmall)
+                    else -> if (u.info.notes.isNotBlank()) Text(com.rfc12.freegames.data.UpdateChecker.latestNotes(u.info.notes), style = MaterialTheme.typography.bodyMedium)
                 }
             } },
             confirmButton = {
@@ -426,10 +427,10 @@ fun UpdateDialog(vm: AppViewModel) {
                         com.rfc12.freegames.data.AppUpdater.state.value = com.rfc12.freegames.data.UpdateState.Idle
                     }) { Text(stringResource(R.string.update_allow)) }
                     is com.rfc12.freegames.data.UpdateState.Downloading, com.rfc12.freegames.data.UpdateState.Installing -> Unit
-                    else -> TextButton({ scope.launch { com.rfc12.freegames.data.AppUpdater.downloadAndInstall(context.applicationContext, u.info.downloadUrl) } }) { Text(stringResource(R.string.update_install)) }
+                    else -> Button({ scope.launch { com.rfc12.freegames.data.AppUpdater.downloadAndInstall(context.applicationContext, u.info.downloadUrl) } }) { Text(stringResource(R.string.update_install)) }
                 }
             },
-            dismissButton = { if (st !is com.rfc12.freegames.data.UpdateState.Downloading && st !is com.rfc12.freegames.data.UpdateState.Installing) Column {
+            dismissButton = { if (st !is com.rfc12.freegames.data.UpdateState.Downloading && st !is com.rfc12.freegames.data.UpdateState.Installing) Row {
                 TextButton({ vm.update.value = null }) { Text(stringResource(R.string.update_later)) }
                 TextButton({ vm.skipVersion(u.info.version) }) { Text(stringResource(R.string.update_skip)) }
             } },

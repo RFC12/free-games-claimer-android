@@ -147,7 +147,7 @@ fun HomeContent(s: State, refreshing: Boolean, syncing: Boolean, unrestricted: B
     }
     val current = Repo.pendingGames(s).filter(::offered)
     val upcoming = s.games.filter { it.kind == GameKind.UPCOMING && it.store in s.settings.enabledStores }.sortedBy { it.startsAt ?: Long.MAX_VALUE }
-    val pending = Repo.pending(s)
+    val pending = Repo.toClaim(s)
     val shown = current.filter { filter == "ALL" || (filter == "DLC" && it.isDlc) || it.store.name == filter }
         .sortedBy { g -> connected.none { it.store == g.store && !Repo.isDone(s, it, g) } }
 

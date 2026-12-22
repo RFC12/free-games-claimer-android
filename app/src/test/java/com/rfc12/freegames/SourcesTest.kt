@@ -209,6 +209,10 @@ class ClaimLogicTest {
         assertEquals("", com.rfc12.freegames.data.flagOf("x"))
     }
 
+    @Test fun updateNotesShowOnlyTheNewestVersion() {
+        assertEquals("• New thing\n• Other", UpdateChecker.latestNotes("# Changelog\n\n## v2 — x\n- **New** thing\n- Other\n\n## v1\n- Old"))
+    }
+
     @Test fun addOnOutcomes() {
         assertEquals(ClaimStatus.NEEDS_BASE, ClaimEngine.interpret(listOf("CLICKED", "NEEDBASE"), false).status)
         assertEquals("with_base", ClaimEngine.interpret(listOf("CLICKED", "BASE", "DONEBASE"), false).detail)

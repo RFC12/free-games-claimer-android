@@ -129,6 +129,9 @@ class Repo private constructor(private val context: Context) {
             s.accountList.filter { it.store == st && it.connected }.map { countryOf(s, it) }.toSet().ifEmpty { setOf(s.settings.country) }
         }
 
+        /** What "claim all" does: [pending] without add-ons already known to need a paid game the account lacks. */
+        fun toClaim(s: State): List<Pair<Account, FreeGame>> = pending(s).filter { (a, g) -> s.records[recordKey(a.id, g.key)]?.status != ClaimStatus.NEEDS_BASE }
+
         const val RETRY_MS = 20 * 3_600_000L
 
         private fun recentlyBlocked(s: State, a: Account, g: FreeGame, now: Long): Boolean {

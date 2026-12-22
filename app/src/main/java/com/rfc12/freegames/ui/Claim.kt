@@ -129,7 +129,7 @@ fun ClaimScreen(nav: NavController, vm: AppViewModel, key: String?) {
     val queue = remember { mutableStateListOf<Job>() }
     var ready by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) {
-        if (!ready) { val t = Repo.pending(vm.repo.current()).filter { key == null || it.second.key == key }; all += t; queue += t; ready = true }
+        if (!ready) { val now = vm.repo.current(); val t = if (key == null) Repo.toClaim(now) else Repo.pending(now).filter { it.second.key == key }; all += t; queue += t; ready = true }
     }
     val results = remember { mutableStateMapOf<String, ClaimStatus>() }
     // Jobs that need the user go to the end, so the other accounts are not kept waiting.

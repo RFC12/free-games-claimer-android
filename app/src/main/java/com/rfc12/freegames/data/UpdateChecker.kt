@@ -26,6 +26,14 @@ sealed interface UpdateResult {
  * GitHub API is made; no personal data is sent.
  */
 object UpdateChecker {
+    /** Only the newest section of the changelog, without Markdown marks. */
+    fun latestNotes(notes: String): String {
+        val lines = notes.lines()
+        val from = lines.indexOfFirst { it.startsWith("## ") }
+        val body = if (from < 0) lines else lines.drop(from + 1).takeWhile { !it.startsWith("## ") }
+        return body.joinToString("\n") { it.replace("**", "").replace("`", "").replace(Regex("^[-*] "), "• ") }.trim()
+    }
+
     const val LATEST_URL = "https://api.github.com/repos/RFC12/free-games-claimer-android/releases/latest"
     private val json = Json { ignoreUnknownKeys = true }
 
