@@ -45,9 +45,19 @@ data class FreeGame(
     val endsAt: Long? = null,
     val kind: GameKind = GameKind.FREE_TO_KEEP,
     val isDlc: Boolean = false,
-)
+    /** Add-ons: the game they belong to. */
+    val baseId: String? = null,
+    val baseTitle: String? = null,
+    val baseUrl: String? = null,
+    /** True when the base game costs nothing right now (so the app can add it first); null when unknown. */
+    val baseFree: Boolean? = null,
+    /** Store countries where this offer was seen. Empty = everywhere (data saved by older versions). */
+    val countries: Set<String> = emptySet(),
+) {
+    fun availableIn(country: String) = countries.isEmpty() || country in countries
+}
 
-enum class ClaimStatus { NEW, CLAIMING, CLAIMED, ALREADY_OWNED, NEEDS_USER, NEEDS_LOGIN, FAILED }
+enum class ClaimStatus { NEW, CLAIMING, CLAIMED, ALREADY_OWNED, NEEDS_USER, NEEDS_LOGIN, FAILED, NEEDS_BASE }
 
 @Serializable
 data class ClaimRecord(
@@ -73,6 +83,9 @@ data class Account(
     val profile: String = DEFAULT_PROFILE,
     val autoClaim: Boolean = true,
     val avatarUrl: String = "",
+    /** Store country of this account (ISO code): detected from the store, or chosen by the user. */
+    val country: String = "",
+    val countryManual: Boolean = false,
 ) {
     fun title(): String = displayName.ifBlank { store.name.lowercase().replaceFirstChar { it.uppercase() } }
     companion object { const val DEFAULT_PROFILE = "Default" }

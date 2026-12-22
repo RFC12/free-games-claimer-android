@@ -26,10 +26,13 @@ import com.rfc12.freegames.MainActivity
 import com.rfc12.freegames.R
 import com.rfc12.freegames.claim.ClaimEngine
 import com.rfc12.freegames.data.Repo
+import com.rfc12.freegames.data.Lang
 import com.rfc12.freegames.data.Settings
+import com.rfc12.freegames.data.State
 import com.rfc12.freegames.data.isAdult
 import com.rfc12.freegames.model.ClaimStatus
 import com.rfc12.freegames.model.GameKind
+import com.rfc12.freegames.model.recordKey
 import com.rfc12.freegames.sources.Sources
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -48,9 +51,33 @@ object Scheduler {
     fun apply(context: Context, s: Settings) {
         val wm = WorkManager.getInstance(context)
         if (!s.autoCheck) { wm.cancelUniqueWork(PERIODIC); return }
-        val req = PeriodicWorkRequestBuilder<CheckWorker>(s.intervalHours.toLong().coerceAtLeast(6), TimeUnit.HOURS, 1, TimeUnit.HOURS)
+        val req = PeriodicWorkRequestBuilder<CheckWorker>(s.intervalHours.toLong().coerceAtLeast(3), TimeUnit.HOURS, 1, TimeUnit.HOURS)
             .setConstraints(constraints(s)).build()
         wm.enqueueUniquePeriodicWork(PERIODIC, ExistingPeriodicWorkPolicy.UPDATE, req)
+    }
+
+    /**
+     * Stores announce when the next giveaway starts: run once right after that moment instead of waiting
+     * for the next periodic check. One job per date, so calling this again changes nothing.
+     */
+    fun atNextGiveaway(context: Context, state: State, now: Long = System.currentTimeMillis()) {
+        if (!state.settings.autoCheck) return
+        val start = nextStart(state, now) ?: return
+        val req = OneTimeWorkRequestBuilder<CheckWorker>().setInitialDelay(start - now + 3 * 60_000L, TimeUnit.MILLISECONDS)
+            .setConstraints(constraints(state.settings)).build()
+        WorkManager.getInstance(context).enqueueUniqueWork("fgc_drop_$start", ExistingWorkPolicy.KEEP, req)
+    }
+
+    /** Start of the next announced giveaway of the enabled stores, within two weeks. */
+    fun nextStart(state: State, now: Long): Long? = state.games
+        .filter { it.kind == GameKind.UPCOMING && it.store in state.settings.enabledStores }
+        .mapNotNull { it.startsAt }.filter { it > now && it - now < 14 * 86_400_000L }.minOrNull()
+
+    /** Continues a long queue in a new job (Android stops a background job after ten minutes). */
+    fun continueLater(context: Context) {
+        val req = OneTimeWorkRequestBuilder<CheckWorker>().setInitialDelay(1, TimeUnit.MINUTES)
+            .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build()).build()
+        WorkManager.getInstance(context).enqueueUniqueWork("fgc_more", ExistingWorkPolicy.APPEND_OR_REPLACE, req)
     }
 
     fun runNow(context: Context) {
@@ -91,12 +118,24 @@ object Notify {
             .setContentTitle(c.getString(R.string.claiming_background)).setOngoing(true).setSilent(true).build()
 }
 
-/** Periodic job: detect new free games, notify, and optionally claim them in the background. */
+/** Only one automatic claim at a time, and never while the claim screen is working. */
+object ClaimLock {
+    val mutex = kotlinx.coroutines.sync.Mutex()
+    @Volatile var screenActive = false
+}
+
+/** Background job: finds new free games for each account's country, notifies and claims them. */
 class CheckWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx, params) {
+    private val started = System.currentTimeMillis()
+
     override suspend fun doWork(): Result {
         val repo = Repo.get(applicationContext)
+        if (Lang.code.isBlank()) Lang.code = repo.current().settings.language
+        val c = Lang.localized(applicationContext)
+        val engine = ClaimEngine(applicationContext)
+        if (repo.current().settings.autoClaim) runCatching { Library.completeAccounts(repo, engine) }
         val before = repo.current()
-        val res = Sources.fetchAll(before.settings.country, before.settings.enabledStores)
+        val res = Sources.fetchAll(Repo.countries(before))
         if (res.games.isEmpty() && res.failedStores.isNotEmpty()) {
             repo.update { it.copy(lastErrors = res.failedStores) }
             return Result.retry()
@@ -106,45 +145,57 @@ class CheckWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx,
             val kept = s.games.filter { it.store in res.failedStores }
             s.copy(games = res.games + kept, lastCheck = System.currentTimeMillis(), lastErrors = res.failedStores)
         }
-        val fresh = after.games.filter { it.kind == GameKind.FREE_TO_KEEP && it.key !in after.seen && it.store in after.settings.enabledStores && (after.settings.includeDlc || !it.isDlc) }
-        repo.update { it.copy(seen = it.seen + after.games.map { g -> g.key }) }
+        val fresh = Repo.pendingGames(after).filter { it.key !in after.seen }
+        repo.update { it.copy(seen = it.seen + after.games.filter { g -> g.kind == GameKind.FREE_TO_KEEP }.map { g -> g.key }) }
         if (fresh.isNotEmpty() && after.settings.notify) {
-            val c = applicationContext
             Notify.post(c, 10, c.resources.getQuantityString(R.plurals.new_free_games, fresh.size, fresh.size), fresh.joinToString(" · ") { "${it.title} (${it.store.name.lowercase().replaceFirstChar { ch -> ch.uppercase() }})" }, withClaim = !after.settings.autoClaim)
         }
-        if (after.settings.autoClaim) autoClaim(repo)
+        var claimed = 0
+        if (after.settings.autoClaim && !ClaimLock.screenActive && ClaimLock.mutex.tryLock()) {
+            try { claimed = autoClaim(repo, engine, c) } finally { ClaimLock.mutex.unlock() }
+        }
+        val end = repo.update { it.copy(lastBackground = System.currentTimeMillis(), lastBackgroundClaimed = claimed) }
+        Scheduler.atNextGiveaway(applicationContext, end)
         return Result.success()
     }
 
-    private suspend fun autoClaim(repo: Repo) {
+    private suspend fun autoClaim(repo: Repo, engine: ClaimEngine, c: Context): Int {
         val s = repo.current()
         val targets = Repo.pending(s, onlyAuto = true)
-        if (targets.isEmpty()) return
+        if (targets.isEmpty()) return 0
         runCatching {
-            if (Build.VERSION.SDK_INT >= 29) setForeground(ForegroundInfo(20, Notify.progress(applicationContext), ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC))
-            else setForeground(ForegroundInfo(20, Notify.progress(applicationContext)))
+            if (Build.VERSION.SDK_INT >= 29) setForeground(ForegroundInfo(20, Notify.progress(c), ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC))
+            else setForeground(ForegroundInfo(20, Notify.progress(c)))
         }
-        val engine = ClaimEngine(applicationContext)
         val claimed = mutableListOf<String>(); val needUser = mutableListOf<String>()
+        var outOfTime = false
         // One WebView per account: each uses that account's isolated profile.
         for ((account, games) in targets.groupBy({ it.first }, { it.second })) {
+            if (outOfTime) break
             val web = withContext(Dispatchers.Main) { engine.newWebView(account.profile) }
             try {
                 for (g in games) {
+                    if (System.currentTimeMillis() - started > 7 * 60_000L) { outOfTime = true; break }
+                    val previous = s.records[recordKey(account.id, g.key)]?.status
                     repo.record(account, g, ClaimStatus.CLAIMING)
-                    val out = engine.claim(web, g, adult = s.settings.isAdult(), birthDate = s.settings.birthDate, profile = account.profile)
+                    val out = engine.claimWithBase(web, g, adult = s.settings.isAdult(), birthDate = s.settings.birthDate, profile = account.profile)
                     repo.record(account, g, out.status, out.detail)
                     val label = "${g.title} (${account.title()})"
                     when (out.status) {
                         ClaimStatus.CLAIMED -> claimed += label
-                        ClaimStatus.NEEDS_USER, ClaimStatus.NEEDS_LOGIN, ClaimStatus.FAILED -> needUser += label
+                        // Tell the user once, not after every background check.
+                        ClaimStatus.NEEDS_USER, ClaimStatus.NEEDS_LOGIN -> if (previous != out.status) needUser += label
                         else -> Unit
                     }
+                    if (out.status == ClaimStatus.NEEDS_LOGIN) { repo.editAccount(account.id) { it.copy(connected = false) }; break }
                 }
-            } finally { withContext(Dispatchers.Main) { web.destroy() } }
+            } finally { withContext(kotlinx.coroutines.NonCancellable + Dispatchers.Main) { web.destroy() } }
         }
-        val c = applicationContext
-        if (claimed.isNotEmpty()) Notify.post(c, 11, c.getString(R.string.notif_claimed), claimed.joinToString(" · "), false)
-        if (needUser.isNotEmpty()) Notify.post(c, 12, c.getString(R.string.notif_need_user), needUser.joinToString(" · "), true)
+        if (outOfTime) Scheduler.continueLater(applicationContext)
+        if (s.settings.notify) {
+            if (claimed.isNotEmpty()) Notify.post(c, 11, c.getString(R.string.notif_claimed), claimed.joinToString(" · "), false)
+            if (needUser.isNotEmpty()) Notify.post(c, 12, c.getString(R.string.notif_need_user), needUser.joinToString(" · "), true)
+        }
+        return claimed.size
     }
 }

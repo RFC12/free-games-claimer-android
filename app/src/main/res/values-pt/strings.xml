@@ -147,6 +147,43 @@
     <string name="st_checkout">Pedido</string>
     <string name="st_claim">Resgatar</string>
     <string name="tk_adding">adicionando a licença gratuita</string>
+    <string name="language">Idioma</string>
+    <string name="all">Todos</string>
+    <string name="add">Adicionar</string>
+    <string name="addon">Complemento</string>
+    <string name="addons">Complementos</string>
+    <string name="syncing_short">Verificando bibliotecas</string>
+    <string name="start_title">Conecte sua primeira conta</string>
+    <string name="start_body">Os jogos grátis do seu país serão adicionados à sua biblioteca.</string>
+    <string name="waiting_title">para resgatar</string>
+    <string name="all_done_title">Tudo resgatado</string>
+    <string name="next_gift_x">Próximo presente: %1$s</string>
+    <string name="claim_everything">Resgatar tudo</string>
+    <string name="bg_off">Resgate automático desativado nos Ajustes</string>
+    <string name="bg_on">Resgata sozinho com o app fechado</string>
+    <string name="bg_on_last">Resgata sozinho com o app fechado. Última vez: %1$s, %2$s resgatados</string>
+    <string name="bg_limited">A economia de bateria pode impedir os resgates com o app fechado.</string>
+    <string name="bg_allow">Permitir sem limite de bateria</string>
+    <string name="autostart_note">Nesta marca de celular, ative também o início automático do app. Sem isso, o sistema não o deixa trabalhar fechado.</string>
+    <string name="autostart_open">Abrir início automático</string>
+    <string name="up_to_date_short">Em dia</string>
+    <string name="auto_account">Resgatar automaticamente</string>
+    <string name="auto_account_sub">Jogos e complementos grátis, também com o app fechado</string>
+    <string name="region_detected">Detectada na loja</string>
+    <string name="region_manual">Escolhida por você</string>
+    <string name="region_default">Ainda não detectada: usando a dos Ajustes</string>
+    <string name="open_account">Abrir conta</string>
+    <string name="sign_in_again">Entrar novamente</string>
+    <string name="base_free_x">É de %1$s. O jogo é grátis e será adicionado também.</string>
+    <string name="base_paid_x">É de %1$s. Você precisa ter esse jogo, que é pago.</string>
+    <string name="base_unknown_x">É de %1$s. Se o jogo estiver grátis, será adicionado também.</string>
+    <string name="st_needs_base">Falta o jogo</string>
+    <string name="tk_base">adicionando primeiro %1$s</string>
+    <string name="tk_base_any">adicionando primeiro o jogo</string>
+    <string name="done_x_of_y">%1$s de %2$s prontos</string>
+    <string name="diag_short">Diagnóstico</string>
+    <string name="for_account_x">Para %1$s</string>
+    <string name="at_the_end">Precisa de você no fim</string>
     <plurals name="new_free_games">
         <item quantity="one">%1$d novo jogo grátis</item>
         <item quantity="other">%1$d novos jogos grátis</item>
@@ -158,5 +195,17 @@
     <plurals name="n_accounts">
         <item quantity="one">%1$d conta</item>
         <item quantity="other">%1$d contas</item>
+    </plurals>
+    <plurals name="n_pending">
+        <item quantity="one">%1$d pendente</item>
+        <item quantity="other">%1$d pendentes</item>
+    </plurals>
+    <plurals name="in_library">
+        <item quantity="one">%1$d jogo na sua biblioteca</item>
+        <item quantity="other">%1$d jogos na sua biblioteca</item>
+    </plurals>
+    <plurals name="not_claimed">
+        <item quantity="one">%1$d não resgatado</item>
+        <item quantity="other">%1$d não resgatados</item>
     </plurals>
 </resources>

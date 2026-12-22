@@ -33,7 +33,12 @@ class ClaimEngine(private val context: Context) {
     data class Outcome(val status: ClaimStatus, val detail: String = "")
 
     /** Creates a WebView bound to the account's own profile (isolated cookies). */
-    fun newWebView(profile: String): WebView = WebView(context).apply { configure(this, profile) }
+    fun newWebView(profile: String): WebView = WebView(context).apply {
+        configure(this, profile)
+        // Hidden WebViews are never laid out: give them a phone-sized viewport so pages render their buttons.
+        val d = resources.displayMetrics
+        layout(0, 0, d.widthPixels.coerceAtLeast(1080), d.heightPixels.coerceAtLeast(1920))
+    }
 
     companion object {
         /** Isolated profiles per account need WebView MULTI_PROFILE (WebView 123+). */
@@ -142,6 +147,8 @@ class ClaimEngine(private val context: Context) {
  // 5) Product page: owned / signed out / Get.
  var all=btns(document);
  if(all.some(function(x){return /^(in library|en la biblioteca|na biblioteca|dans la bibliothèque|ライブラリにあり.*|owned|en propiedad)$/i.test((x.innerText||'').trim())})) return 'OWNED';
+ // Add-on whose base game is not in the library: the store replaces "Get" with a (usually disabled) notice.
+ if([].slice.call(document.querySelectorAll('button')).some(function(x){return x.offsetParent!==null && /^(requires? .*base game|(requiere|necesitas) .*juego base|requer .*jogo base|(nécessite|requiert) .*jeu de base|ベースゲームが必要.*)$/i.test((x.innerText||'').trim())})) return 'NEEDBASE';
  var nav=document.querySelector('egs-navigation');
  var get=all.find(function(x){return /^(get|obtener|conseguir|obter|obtenir|入手する|入手)$/i.test((x.innerText||'').trim())}) || document.querySelector('button[data-testid="purchase-cta-button"]');
  if(get){
@@ -204,14 +211,33 @@ function visibleChallenge(doc){
  var app=(/\/app\/(\d+)/.exec(location.pathname)||[])[1];
  function owned(){ return fetch('/dynamicstore/userdata/?t='+Date.now(),{credentials:'include'}).then(function(r){return r.json();}).then(function(u){
    return (u.rgOwnedPackages||[]).indexOf(+sub)>=0 || (app && (u.rgOwnedApps||[]).indexOf(+app)>=0); }); }
+ var hasBase=true;
+ function data(){ return fetch('/dynamicstore/userdata/?t='+Date.now(),{credentials:'include'}).then(function(r){return r.json();}); }
+ function add(id){ return fetch('/freelicense/addfreelicense/'+id,{method:'POST',credentials:'include',headers:{'Content-Type':'application/x-www-form-urlencoded; charset=UTF-8'},body:'ajax=true&sessionid='+encodeURIComponent(W.g_sessionID||'')}); }
+ function wait(ms){ return new Promise(function(r){setTimeout(r,ms);}); }
+ // Add-ons: make sure the base game is in the library first, adding it when it is free too.
+ function base(){
+  if(!BASE) return Promise.resolve();
+  return data().then(function(u){
+   if((u.rgOwnedApps||[]).indexOf(+BASE)>=0) return;
+   hasBase=false;
+   if(!BASEFREE) return;
+   W.__fgcBusy='BASE';
+   return fetch('/app/'+BASE+'/',{credentials:'include'}).then(function(r){return r.text();}).then(function(h){
+    var m=/AddFreeLicense\(\s*(\d+)/i.exec(h), id=m&&m[1];
+    if(!id){ var d=new DOMParser().parseFromString(h,'text/html'), f=[].slice.call(d.querySelectorAll('form[name^="add_to_cart_"]')).find(function(x){return (x.getAttribute('action')||'').indexOf('/freelicense/')>=0;}), i=f&&f.querySelector('input[name=subid]'); id=i&&i.value; }
+    if(!id) return;
+    return add(id).then(function(){return wait(1200);}).then(data).then(function(v){ hasBase=(v.rgOwnedApps||[]).indexOf(+BASE)>=0; if(hasBase) W.__fgcBase=1; });
+   });
+  }).catch(function(){});
+ }
  W.__fgcBusy='ADDING';
  owned().then(function(o){
    if(o){ W.__fgcRes='OWNED'; return; }
-   var body='ajax=true&sessionid='+encodeURIComponent(W.g_sessionID||'');
-   return fetch('/freelicense/addfreelicense/'+sub,{method:'POST',credentials:'include',headers:{'Content-Type':'application/x-www-form-urlencoded; charset=UTF-8'},body:body})
+   return base().then(function(){ W.__fgcBusy='ADDING'; return add(sub); })
     .then(function(){ W.__fgcBusy='VERIFY'; var n=0;
       return new Promise(function(res){ (function chk(){ owned().then(function(o){ if(o||++n>=6) res(o); else setTimeout(chk,1200); }).catch(function(){ if(++n>=6) res(false); else setTimeout(chk,1200); }); })(); }); })
-    .then(function(o){ W.__fgcRes = o ? 'DONE' : 'UNCONFIRMED'; });
+    .then(function(o){ W.__fgcRes = o ? (W.__fgcBase ? 'DONEBASE' : 'DONE') : (hasBase ? 'UNCONFIRMED' : 'NEEDBASE'); });
  }).catch(function(e){ W.__fgcRes='ERR:'+(e&&e.message||e); });
  return 'CLICKED';
 })()""".trimIndent()
@@ -249,10 +275,24 @@ function visibleChallenge(doc){
  return im?im.src:'';
 })()""".trimIndent()
 
+        /** Store country of the signed-in account, from the data the store itself puts in its pages. */
+        val COUNTRY_SCRIPT = """
+(function(){
+ var c=document.querySelector('#application_config'), ok=/^[A-Z][A-Z]$/;
+ if(c){
+  try{ var u=JSON.parse(c.getAttribute('data-userinfo')||'{}'); if(ok.test(u.country_code||'')) return u.country_code; }catch(e){}
+  try{ var k=JSON.parse(c.getAttribute('data-config')||'{}'); if(ok.test(k.COUNTRY||'')) return k.COUNTRY; }catch(e){}
+ }
+ var n=document.querySelector('egs-navigation'), v=n?(n.getAttribute('country')||''):'';
+ return ok.test(v)?v:'';
+})()""".trimIndent()
+
+        /** Country saved by the store in its own cookies ("steamCountry=CO%7C…", "gog_lc=CO_USD_en-US"). Pure, unit tested. */
+        fun countryFromCookies(cookies: String?): String =
+            Regex("""(?:^|;\s*)(?:steamCountry|gog_lc|EPIC_COUNTRY)=([A-Z]{2})(?![A-Za-z])""").find(cookies ?: "")?.groupValues?.get(1) ?: ""
+
         /** Steam store language that matches the app language, so pages and confirmations are readable. */
-        fun steamLanguage(): String = when (java.util.Locale.getDefault().language) {
-            "es" -> "spanish"; "pt" -> "brazilian"; "fr" -> "french"; "ja" -> "japanese"; else -> "english"
-        }
+        fun steamLanguage(): String = com.rfc12.freegames.data.Lang.current().steam
         /**
          * Runs inside Epic's checkout iframe, which can be cross-origin (evaluateJavascript only reaches
          * the top frame). It presses the same buttons a user would (accept terms, add to library / place order)
@@ -286,7 +326,10 @@ function visibleChallenge(doc){
     if(a){ clk(a); tok='CLICKED'; }
     else {
       var po=b.find(function(x){return ORDER.test((x.innerText||'').trim()) && !x.querySelector('.payment-loading--loading')});
-      if(po && Date.now()-clicked>=8000){ clicked=Date.now(); clk(po); tok='CLICKED'; }
+      // Safety net: never confirm an order that shows an amount to pay.
+      var tot=null, re=/(?:^|[^a-z])total[^0-9]{0,20}([0-9][0-9.,]*)/ig, m; while((m=re.exec(T))) tot=m[1];
+      if(po && tot && /[1-9]/.test(tot)) tok='PAID';
+      else if(po && Date.now()-clicked>=8000){ clicked=Date.now(); clk(po); tok='CLICKED'; }
       else if(clicked) tok='ORDERED';
     }
   }
@@ -310,11 +353,11 @@ function visibleChallenge(doc){
         /** Runs [body] (an IIFE) and turns any exception into "ERR:<message>" instead of a silent null. */
         fun guarded(body: String) = "(function(){try{return " + body.trim() + ";}catch(e){return 'ERR:'+(e&&e.message||e);}})()"
 
-        fun scriptFor(store: Store, adult: Boolean = false, birthDate: String = "") = guarded(scriptBody(store, adult, birthDate))
+        fun scriptFor(store: Store, adult: Boolean = false, birthDate: String = "", game: FreeGame? = null) = guarded(scriptBody(store, adult, birthDate, game))
 
-        private fun scriptBody(store: Store, adult: Boolean, birthDate: String) = when (store) {
+        private fun scriptBody(store: Store, adult: Boolean, birthDate: String, game: FreeGame?) = when (store) {
             Store.EPIC -> EPIC_SCRIPT.replaceFirst("(function(){", "(function(){var ADULT=$adult;var DOB='${birthDate.filter { it.isDigit() || it == '-' }}';" + VISIBLE_CHALLENGE)
-            Store.STEAM -> STEAM_SCRIPT
+            Store.STEAM -> STEAM_SCRIPT.replaceFirst("(function(){", "(function(){var BASE='${game?.baseId.orEmpty().filter { it.isDigit() }}';var BASEFREE=${game?.baseFree == true};")
             Store.GOG -> GOG_SCRIPT
         }
 
@@ -328,7 +371,8 @@ function visibleChallenge(doc){
  var nav=document.querySelector('egs-navigation');
  if(nav && nav.getAttribute('isloggedin')==='false') return 'LOGIN';
  if(/store\.steampowered\.com/.test(u) && !((typeof g_AccountID!=='undefined') ? g_AccountID>0 : !!document.querySelector('#account_pulldown'))) return 'LOGIN';
- if(texts.some(function(t){return /^(get|obtener|conseguir|obter|obtenir|入手する|入手|add to account|añadir a la cuenta|agregar a la cuenta|adicionar à conta|ajouter au compte|add to cart|añadir al carro|agregar al carrito)$/i.test(t)})) return 'NOT_OWNED';
+ if(texts.some(function(t){return /^(get|obtener|conseguir|obter|obtenir|入手する|入手|add to account|añadir a la cuenta|agregar a la cuenta|adicionar à conta|ajouter au compte)$/i.test(t)})) return 'NOT_OWNED';
+ if(texts.some(function(t){return /^(buy now|comprar( ahora| agora)?|acheter( maintenant)?|今すぐ購入|add to cart|añadir al (carro|carrito)|agregar al carrito|adicionar ao carrinho|ajouter au panier|カートに入れる)$/i.test(t)})) return 'PAID';
  return 'WAIT';
 })()""".trimIndent()
 
@@ -346,7 +390,10 @@ function visibleChallenge(doc){
         fun interpret(tokens: List<String>, timedOut: Boolean): Outcome {
             val last = tokens.lastOrNull() ?: return Outcome(ClaimStatus.FAILED, "no_page")
             return when {
+                "DONEBASE" in tokens -> Outcome(ClaimStatus.CLAIMED, "with_base")
                 "DONE" in tokens -> Outcome(ClaimStatus.CLAIMED)
+                last == "NEEDBASE" -> Outcome(ClaimStatus.NEEDS_BASE, "needs_base")
+                last == "PAID" -> Outcome(ClaimStatus.FAILED, "not_free")
                 last == "OWNED" -> Outcome(if ("CLICKED" in tokens) ClaimStatus.CLAIMED else ClaimStatus.ALREADY_OWNED)
                 last == "LOGIN" -> Outcome(ClaimStatus.NEEDS_LOGIN)
                 last == "CAPTCHA" -> Outcome(ClaimStatus.NEEDS_USER, "captcha")
@@ -392,6 +439,12 @@ function visibleChallenge(doc){
                 // Same cookie Epic stores after an adult answers its age check; only for users whose saved birth date is 18+.
                 if (game.store == Store.STEAM) {
                     cookies(profile).setCookie("https://store.steampowered.com", "Steam_Language=${steamLanguage()}; Path=/; Max-Age=31536000")
+                    // The answer Steam stores after its age check, with the user's own birth date (18+ only).
+                    val born = runCatching { java.time.LocalDate.parse(birthDate).atStartOfDay(java.time.ZoneOffset.UTC).toEpochSecond() }.getOrNull()
+                    if (adult && born != null) {
+                        cookies(profile).setCookie("https://store.steampowered.com", "birthtime=$born; Path=/; Max-Age=31536000")
+                        cookies(profile).setCookie("https://store.steampowered.com", "wants_mature_content=1; Path=/; Max-Age=31536000")
+                    }
                     cookies(profile).flush()
                 }
                 if (game.store == Store.EPIC && adult) {
@@ -403,7 +456,7 @@ function visibleChallenge(doc){
             load(web, startUrl(game)) // heavy pages may keep loading; polling decides the outcome
         }
         val tokens = mutableListOf<String>()
-        val script = scriptFor(game.store, adult, birthDate)
+        val script = scriptFor(game.store, adult, birthDate, game)
         val frame = if (game.store == Store.EPIC) withContext(Dispatchers.Main) { FrameBridge.attach(web) } else null
         try {
         return claimLoop(web, game, timeoutMs, interactive, userWaitMs, script, tokens, frame, onProgress)
@@ -425,12 +478,12 @@ function visibleChallenge(doc){
             when (tok) {
                 "REGION" -> return Outcome(ClaimStatus.FAILED, "region")
                 "CAPTCHA", "LOGIN", "AGE", "PIN", "CONFIRM" -> if (interactive) { deadline = maxOf(deadline, System.currentTimeMillis() + userWaitMs); continue } else return interpret(tokens, false)
-                "DONE", "OWNED", "NONE" -> return interpret(tokens, false)
+                "DONE", "DONEBASE", "OWNED", "NONE", "NEEDBASE", "PAID" -> return interpret(tokens, false)
                 "CLICKED" -> { clicks++; lastClick = System.currentTimeMillis(); lastActive = lastClick; if (clicks > 12) break }
                 // Epic "Your payment is processing": never click again, just give it time.
                 "PROCESSING" -> { lastActive = System.currentTimeMillis(); deadline = maxOf(deadline, System.currentTimeMillis() + 45_000) }
                 "UNCONFIRMED", "OFFPAGE" -> if (!verified) { verified = true; onProgress("VERIFY"); load(web, startUrl(game)) } else return Outcome(ClaimStatus.NEEDS_USER, "unconfirmed")
-                "VERIFY", "ADDING" -> { if (lastClick == 0L) lastClick = System.currentTimeMillis(); lastActive = System.currentTimeMillis() }
+                "VERIFY", "ADDING", "BASE" -> { if (lastClick == 0L) lastClick = System.currentTimeMillis(); lastActive = System.currentTimeMillis() }
                 "WAIT" -> if (game.store != Store.EPIC && lastClick > 0 && "ADDING" !in tokens.takeLast(3) && "VERIFY" !in tokens.takeLast(3) && !verified && System.currentTimeMillis() - lastClick > 8_000) {
                     // Steam/GOG may not show a confirmation: reload the page, which shows "in library" when it worked.
                     verified = true; onProgress("VERIFY"); load(web, startUrl(game))
@@ -445,6 +498,42 @@ function visibleChallenge(doc){
     }
 
     /**
+     * [claim] plus the add-on rule: when Epic asks for a base game that is not in the library and that game is
+     * free right now, adds it first and then claims the add-on. Steam does the same inside its own script.
+     */
+    suspend fun claimWithBase(web: WebView, game: FreeGame, interactive: Boolean = false, adult: Boolean = false, birthDate: String = "", profile: String = Account.DEFAULT_PROFILE, reload: Boolean = true, onProgress: (String) -> Unit = {}): Outcome {
+        suspend fun run(g: FreeGame, load: Boolean = true) = claim(web, g, reload = load, interactive = interactive, adult = adult, birthDate = birthDate, profile = profile, onProgress = onProgress)
+        val first = run(game, reload)
+        val baseUrl = game.baseUrl
+        if (first.status != ClaimStatus.NEEDS_BASE || game.store != Store.EPIC || baseUrl == null) return first
+        onProgress("BASE")
+        val base = game.copy(key = "EPIC:base:${game.baseId}", title = game.baseTitle ?: game.title, pageUrl = baseUrl, claimUrl = baseUrl, isDlc = false, baseId = null, baseUrl = null)
+        if (checkOwned(web, base) != "NOT_OWNED") return first // paid, or not readable: nothing to add
+        val added = run(base)
+        if (added.status == ClaimStatus.NEEDS_USER) return added
+        if (added.status != ClaimStatus.CLAIMED && added.status != ClaimStatus.ALREADY_OWNED) return first
+        val second = run(game)
+        return if (second.status == ClaimStatus.CLAIMED) second.copy(detail = "with_base") else second
+    }
+
+    /** Whole Steam library in one request: which of [games] the account already owns. Null when it could not be read. */
+    suspend fun steamOwned(web: WebView, games: List<FreeGame>): Set<String>? {
+        load(web, Store.STEAM.accountUrl) ?: return null
+        val ids = games.map { it.key.removePrefix("STEAM:") }.filter { it.startsWith("app:") || it.startsWith("sub:") }
+        eval(web, "(function(){window.__fgcOwn='';var ids='${ids.joinToString(",")}'.split(',');" +
+            "fetch('/dynamicstore/userdata/?t='+Date.now(),{credentials:'include'}).then(function(r){return r.json();}).then(function(u){" +
+            "var a=u.rgOwnedApps||[],p=u.rgOwnedPackages||[];window.__fgcOwn=(a.length+p.length)?'OK|'+ids.filter(function(i){var k=i.split(':');return (k[0]=='app'?a:p).indexOf(+k[1])>=0;}).join(','):'EMPTY';" +
+            "}).catch(function(){window.__fgcOwn='EMPTY';});return 'x';})()")
+        repeat(20) {
+            delay(400)
+            val r = eval(web, "window.__fgcOwn||''")
+            if (r == "EMPTY") return null
+            if (r.startsWith("OK|")) return r.removePrefix("OK|").split(",").filter { it.isNotBlank() }.map { "STEAM:$it" }.toSet()
+        }
+        return null
+    }
+
+    /**
      * Read-only library check: opens the game page with this account's session and reads whether the
      * store shows it as owned. Never clicks anything. Returns OWNED, NOT_OWNED, LOGIN or UNKNOWN.
      */
@@ -454,7 +543,7 @@ function visibleChallenge(doc){
         val start = System.currentTimeMillis()
         while (System.currentTimeMillis() - start < timeoutMs) {
             delay(1500)
-            when (val t = eval(web, guarded(OWNED_SCRIPT))) { "OWNED", "NOT_OWNED", "LOGIN" -> return t }
+            when (val t = eval(web, guarded(OWNED_SCRIPT))) { "OWNED", "NOT_OWNED", "PAID", "LOGIN" -> return t }
         }
         return "UNKNOWN"
     }
@@ -465,13 +554,16 @@ function visibleChallenge(doc){
     /** Opens the store account page: a redirect to sign-in means there is no session. */
     suspend fun checkAccount(web: WebView, account: Account): Account {
         val store = account.store
-        val finalUrl = load(web, store.accountUrl)
+        val finalUrl = load(web, store.accountUrl) ?: return account // no answer (offline): keep what we knew
         delay(2500)
-        val current = withContext(Dispatchers.Main) { web.url } ?: finalUrl ?: ""
-        val connected = finalUrl != null && !store.isLoginUrl(current)
+        val current = withContext(Dispatchers.Main) { web.url } ?: finalUrl
+        val connected = !store.isLoginUrl(current)
         val name = if (connected) eval(web, NAME_SCRIPT).replace("\\n", " ").take(40) else ""
         val avatar = if (connected) eval(web, guarded(AVATAR_SCRIPT)).replace("\\/", "/").takeIf { it.startsWith("https://") } ?: "" else ""
+        val country = if (!connected) "" else eval(web, guarded(COUNTRY_SCRIPT)).takeIf { it.length == 2 && it.all { c -> c in 'A'..'Z' } }
+            ?: withContext(Dispatchers.Main) { countryFromCookies(cookies(account.profile).getCookie(store.home)) }
         return account.copy(connected = connected, displayName = if (connected) name.ifBlank { account.displayName } else account.displayName,
+            country = if (account.countryManual) account.country else country.ifBlank { account.country },
             avatarUrl = avatar.ifBlank { account.avatarUrl }, checkedAt = System.currentTimeMillis())
     }
 

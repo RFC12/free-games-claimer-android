@@ -148,6 +148,43 @@
     <string name="st_checkout">Order</string>
     <string name="st_claim">Claim</string>
     <string name="tk_adding">adding the free license</string>
+    <string name="language">Language</string>
+    <string name="all">All</string>
+    <string name="add">Add</string>
+    <string name="addon">Add-on</string>
+    <string name="addons">Add-ons</string>
+    <string name="syncing_short">Checking libraries</string>
+    <string name="start_title">Connect your first account</string>
+    <string name="start_body">Free games in your country will be added to your library.</string>
+    <string name="waiting_title">to claim</string>
+    <string name="all_done_title">Everything claimed</string>
+    <string name="next_gift_x">Next giveaway: %1$s</string>
+    <string name="claim_everything">Claim all</string>
+    <string name="bg_off">Automatic claiming is off in Settings</string>
+    <string name="bg_on">Claims by itself while the app is closed</string>
+    <string name="bg_on_last">Claims by itself while the app is closed. Last run: %1$s, %2$s claimed</string>
+    <string name="bg_limited">Battery saving may stop claims while the app is closed.</string>
+    <string name="bg_allow">Allow without battery limits</string>
+    <string name="autostart_note">On this phone brand, also turn on autostart for the app. Without it, the system does not let it work while closed.</string>
+    <string name="autostart_open">Open autostart</string>
+    <string name="up_to_date_short">Up to date</string>
+    <string name="auto_account">Claim automatically</string>
+    <string name="auto_account_sub">Free games and add-ons, also while the app is closed</string>
+    <string name="region_detected">Detected from the store</string>
+    <string name="region_manual">Chosen by you</string>
+    <string name="region_default">Not detected yet: using the one in Settings</string>
+    <string name="open_account">Open account</string>
+    <string name="sign_in_again">Sign in again</string>
+    <string name="base_free_x">For %1$s. The game is free and gets added too.</string>
+    <string name="base_paid_x">For %1$s. You need to own that game, which is paid.</string>
+    <string name="base_unknown_x">For %1$s. If the game is free, it gets added too.</string>
+    <string name="st_needs_base">Game missing</string>
+    <string name="tk_base">adding %1$s first</string>
+    <string name="tk_base_any">adding the game first</string>
+    <string name="done_x_of_y">%1$s of %2$s done</string>
+    <string name="diag_short">Diagnostics</string>
+    <string name="for_account_x">For %1$s</string>
+    <string name="at_the_end">Needs you at the end</string>
     <plurals name="new_free_games">
         <item quantity="one">%1$d new free game</item>
         <item quantity="other">%1$d new free games</item>
@@ -159,5 +196,17 @@
     <plurals name="n_accounts">
         <item quantity="one">%1$d account</item>
         <item quantity="other">%1$d accounts</item>
+    </plurals>
+    <plurals name="n_pending">
+        <item quantity="one">%1$d pending</item>
+        <item quantity="other">%1$d pending</item>
+    </plurals>
+    <plurals name="in_library">
+        <item quantity="one">%1$d game in your library</item>
+        <item quantity="other">%1$d games in your library</item>
+    </plurals>
+    <plurals name="not_claimed">
+        <item quantity="one">%1$d not claimed</item>
+        <item quantity="other">%1$d not claimed</item>
     </plurals>
 </resources>

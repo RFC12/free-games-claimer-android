@@ -1,5 +1,15 @@
 # Changelog
 
+## v0.7.0 — 2026-12-22
+- **Reclamo por cuentas rediseñado**: cada cuenta tiene su foto con un anillo de avance, el juego en curso entra y sale con animación y la lista queda agrupada por cuenta. Lo que necesita tu ayuda pasa al final y no frena a las demás cuentas.
+- **Inicio nuevo**: resumen con lo que falta por reclamar, cuentas en tarjetas, filtros por tienda y complementos.
+- **Región por cuenta**: la app detecta el país de cada cuenta (o lo eliges tú) y solo muestra y reclama lo que se regala en ese país.
+- **Complementos**: se muestra a qué juego pertenecen. Si falta ese juego y es gratis, se añade primero; si es de pago, la app lo avisa.
+- **Segundo plano**: revisa justo cuando empieza el siguiente regalo anunciado, admite cada 3 horas, reparte las colas largas y no repite avisos. Botones para quitar el límite de batería y abrir el inicio automático del teléfono.
+- **Idioma con bandera** en la pantalla de inicio: cambia la app, las tiendas y las notificaciones.
+- Steam: la biblioteca de cada cuenta se comprueba en una sola consulta.
+- Seguridad: un pedido de Epic que muestre un total distinto de cero no se confirma nunca.
+
 ## v0.6.1 — 2026-12-13
 - Steam mucho más rápido: la app hace la misma petición de licencia gratuita que el botón de Steam, sin salir de la página, y confirma en tu biblioteca en pocos segundos. Antes, al pulsar el botón, Steam te llevaba a la página de tu cuenta y el reclamo se quedaba ahí.
 - Steam se abre en el idioma de la app aunque tu cuenta tenga otro idioma configurado.

@@ -19,12 +19,12 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -117,12 +117,12 @@ fun Store.label(): String = when (this) { Store.EPIC -> "Epic Games"; Store.STEA
 fun ClaimStatus.label(): String = stringResource(when (this) {
     ClaimStatus.NEW -> R.string.st_new; ClaimStatus.CLAIMING -> R.string.st_claiming; ClaimStatus.CLAIMED -> R.string.st_claimed
     ClaimStatus.ALREADY_OWNED -> R.string.st_owned; ClaimStatus.NEEDS_USER -> R.string.st_needs_user
-    ClaimStatus.NEEDS_LOGIN -> R.string.st_needs_login; ClaimStatus.FAILED -> R.string.st_failed
+    ClaimStatus.NEEDS_LOGIN -> R.string.st_needs_login; ClaimStatus.FAILED -> R.string.st_failed; ClaimStatus.NEEDS_BASE -> R.string.st_needs_base
 })
 
 fun ClaimStatus.color(): Color = when (this) {
     ClaimStatus.CLAIMED, ClaimStatus.ALREADY_OWNED -> Palette.Accent
-    ClaimStatus.NEEDS_USER, ClaimStatus.NEEDS_LOGIN, ClaimStatus.CLAIMING -> Palette.Warn
+    ClaimStatus.NEEDS_USER, ClaimStatus.NEEDS_LOGIN, ClaimStatus.CLAIMING, ClaimStatus.NEEDS_BASE -> Palette.Warn
     ClaimStatus.FAILED -> Palette.Error
     ClaimStatus.NEW -> Palette.Accent2
 }
@@ -145,7 +145,7 @@ fun StoreBadge(store: Store, size: Int = 40) {
 
 /** The account's profile picture (or its initial) with the store badge in the corner. */
 @Composable
-fun AccountAvatar(a: Account, size: Int = 40) {
+fun AccountAvatar(a: Account, size: Int = 40, badge: Boolean = true) {
     Box(Modifier.size(size.dp)) {
         val shape = CircleShape
         if (a.avatarUrl.isNotBlank()) AsyncImage(a.avatarUrl, a.title(), Modifier.fillMaxSize().clip(shape).border(1.5.dp, a.store.color().copy(alpha = .7f), shape), contentScale = ContentScale.Crop)
@@ -153,7 +153,7 @@ fun AccountAvatar(a: Account, size: Int = 40) {
             Text(a.title().take(1).uppercase(), color = a.store.color(), fontWeight = FontWeight.Black, style = if (size >= 36) MaterialTheme.typography.titleMedium else MaterialTheme.typography.labelLarge)
         }
         val b = (size * 0.42f).dp
-        Box(Modifier.size(b).align(Alignment.BottomEnd).clip(CircleShape).background(MaterialTheme.colorScheme.background).padding(1.5.dp).clip(CircleShape).background(a.store.color()), contentAlignment = Alignment.Center) {
+        if (badge) Box(Modifier.size(b).align(Alignment.BottomEnd).clip(CircleShape).background(MaterialTheme.colorScheme.background).padding(1.5.dp).clip(CircleShape).background(a.store.color()), contentAlignment = Alignment.Center) {
             Text(when (a.store) { Store.EPIC -> "E"; Store.STEAM -> "S"; Store.GOG -> "G" }, color = Color.Black, fontWeight = FontWeight.Black, fontSize = (size * 0.24f).sp)
         }
     }
@@ -198,138 +198,12 @@ fun AppRoot(openClaim: MutableState<Boolean>, vm: AppViewModel = viewModel()) {
             }
         }
     }) { pad ->
-        NavHost(nav, R2.HOME, Modifier.padding(pad)) {
+        NavHost(nav, R2.HOME, Modifier.padding(pad).consumeWindowInsets(pad)) {
             composable(R2.HOME) { Launcher(nav, vm) }
             composable(R2.HISTORY) { HistoryScreen(vm) }
             composable(R2.SETTINGS) { SettingsScreen(vm) }
             composable(R2.CLAIM, arguments = listOf(androidx.navigation.navArgument("key") { type = androidx.navigation.NavType.StringType; nullable = true; defaultValue = null })) { ClaimScreen(nav, vm, it.arguments?.getString("key")) }
             composable(R2.LOGIN, arguments = listOf(androidx.navigation.navArgument("id") { type = androidx.navigation.NavType.StringType; nullable = true; defaultValue = null })) { LoginScreen(nav, vm, Store.valueOf(it.arguments?.getString("store") ?: "EPIC"), it.arguments?.getString("id")) }
-        }
-    }
-}
-
-// ------------------------------------------------------------------ launcher
-@Composable
-fun Launcher(nav: NavController, vm: AppViewModel) {
-    val s by vm.state.collectAsStateWithLifecycle()
-    val refreshing by vm.refreshing.collectAsStateWithLifecycle()
-    val syncing by vm.syncing.collectAsStateWithLifecycle()
-    LaunchedEffect(s.games.size, s.accountList.count { it.connected }) { if (s.games.isNotEmpty() && s.accountList.any { it.connected }) vm.syncLibraries(auto = true) }
-    val context = LocalContext.current
-    var pickFor by remember { mutableStateOf<FreeGame?>(null) }
-    val current = s.games.filter { it.kind == GameKind.FREE_TO_KEEP && it.store in s.settings.enabledStores && (s.settings.includeDlc || !it.isDlc) }
-    val upcoming = s.games.filter { it.kind == GameKind.UPCOMING && it.store in s.settings.enabledStores }
-    val pending = Repo.pending(s)
-    val connectedStores = s.accountList.filter { it.connected }.map { it.store }.toSet()
-
-    LazyColumn(Modifier.fillMaxSize().statusBarsPadding(), contentPadding = PaddingValues(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        item {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
-                    Text("Free Games", style = MaterialTheme.typography.headlineLarge, fontWeight = FontWeight.Black)
-                    Text("Claimer", style = MaterialTheme.typography.headlineLarge, fontWeight = FontWeight.Black, color = Palette.Accent)
-                }
-                if (refreshing) CircularProgressIndicator(Modifier.size(28.dp), strokeWidth = 3.dp)
-                else IconButton({ vm.refresh() }) { Icon(Icons.Default.Refresh, stringResource(R.string.check_now)) }
-            }
-            Text(
-                if (s.lastCheck == 0L) stringResource(R.string.never_checked) else stringResource(R.string.last_check_x, DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT).format(Date(s.lastCheck))) +
-                    if (s.settings.autoCheck) " · " + stringResource(R.string.every_n_hours, s.settings.intervalHours) else "",
-                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            if (s.lastErrors.isNotEmpty()) Text(stringResource(R.string.source_error, s.lastErrors.joinToString { it.label() }), style = MaterialTheme.typography.bodySmall, color = Palette.Warn)
-        }
-        item { Section(stringResource(R.string.accounts)) }
-        if (!ClaimEngine.multiAccountSupported()) item { Text(stringResource(R.string.multi_unsupported), style = MaterialTheme.typography.bodySmall, color = Palette.Warn) }
-        items(Store.entries.toList(), key = { "acc_" + it.name }) { st ->
-            StoreAccounts(st, s.accountList.filter { it.store == st }, st in s.settings.enabledStores,
-                onAdd = { nav.navigate("login/${st.name}") },
-                onManage = { a -> nav.navigate("login/${st.name}?id=${a.id}") },
-                onAuto = { a, on -> vm.setAccount(a.copy(autoClaim = on)) })
-        }
-        item {
-            Section(stringResource(R.string.free_now)) {
-                if (syncing) CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
-                else if (s.accountList.any { it.connected }) TextButton({ vm.syncLibraries() }) { Text(stringResource(R.string.sync_libraries)) }
-                if (pending.isNotEmpty()) Button({ nav.navigate("claim") }) { Text(stringResource(R.string.claim_all_n, pending.size)) }
-            }
-            if (syncing) Text(stringResource(R.string.syncing_libraries), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
-        if (current.isEmpty()) item {
-            Card(colors = CardDefaults.cardColors(MaterialTheme.colorScheme.surface)) {
-                Column(Modifier.padding(18.dp)) {
-                    Text(stringResource(R.string.no_free_title), style = MaterialTheme.typography.titleMedium)
-                    Text(stringResource(R.string.no_free_body), color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
-            }
-        }
-        items(current, key = { it.key }) { g ->
-            val accs = s.accountList.filter { it.store == g.store && it.connected }
-            GameCard(g, accs.map { a -> a.title() to (s.records[com.rfc12.freegames.model.recordKey(a.id, g.key)]?.status ?: ClaimStatus.NEW) },
-                onClaim = if (g.store in connectedStores && accs.any { !Repo.isDone(s, it, g) }) ({ nav.navigate("claim?key=" + Uri.encode(g.key)) }) else null,
-                onOpen = { Browsers.open(context, g.pageUrl, s.settings.browserPackage) },
-                onPick = { pickFor = g })
-        }
-        if (upcoming.isNotEmpty()) {
-            item { Section(stringResource(R.string.upcoming)) }
-            items(upcoming, key = { it.key }) { g -> GameCard(g, emptyList(), onClaim = null, onOpen = { Browsers.open(context, g.pageUrl, s.settings.browserPackage) }, onPick = { pickFor = g }) }
-        }
-        item { Text(stringResource(R.string.disclaimer), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
-    }
-    pickFor?.let { g -> BrowserPicker(onDismiss = { pickFor = null }) { pkg -> Browsers.open(context, g.pageUrl, pkg); pickFor = null } }
-}
-
-@Composable
-fun StoreAccounts(store: Store, accounts: List<Account>, enabled: Boolean, onAdd: () -> Unit, onManage: (Account) -> Unit, onAuto: (Account, Boolean) -> Unit) {
-    val canAdd = enabled && (accounts.isEmpty() || ClaimEngine.multiAccountSupported())
-    Card(colors = CardDefaults.cardColors(MaterialTheme.colorScheme.surface), shape = RoundedCornerShape(20.dp)) {
-        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                StoreBadge(store); Spacer(Modifier.width(12.dp))
-                Column(Modifier.weight(1f)) {
-                    Text(store.label(), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                    Text(if (!enabled) stringResource(R.string.store_disabled) else pluralStringResource(R.plurals.n_accounts, accounts.size, accounts.size), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
-                if (canAdd) Button(onAdd) { Text(stringResource(if (accounts.isEmpty()) R.string.connect else R.string.add_account)) }
-            }
-            accounts.forEach { a ->
-                Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(MaterialTheme.colorScheme.surfaceVariant).padding(horizontal = 12.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                    AccountAvatar(a, 34)
-                    Spacer(Modifier.width(10.dp))
-                    Column(Modifier.weight(1f)) {
-                        Text(a.title(), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        Text(stringResource(if (a.connected) R.string.connected else R.string.session_expired), style = MaterialTheme.typography.bodySmall, color = if (a.connected) Palette.Accent else Palette.Error)
-                    }
-                    Text(stringResource(R.string.auto), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    Switch(a.autoClaim, { onAuto(a, it) }, Modifier.padding(horizontal = 4.dp))
-                    TextButton({ onManage(a) }) { Text(stringResource(R.string.manage)) }
-                }
-            }
-        }
-    }
-}
-
-@Composable
-fun GameCard(g: FreeGame, statuses: List<Pair<String, ClaimStatus>>, onClaim: (() -> Unit)?, onOpen: () -> Unit, onPick: () -> Unit) {
-    Card(colors = CardDefaults.cardColors(MaterialTheme.colorScheme.surface), shape = RoundedCornerShape(20.dp)) {
-        Column {
-            if (g.imageUrl != null) AsyncImage(g.imageUrl, g.title, Modifier.fillMaxWidth().aspectRatio(16f / 7f), contentScale = ContentScale.Crop)
-            Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Pill(g.store.label(), g.store.color())
-                    if (g.isDlc) Pill("DLC", Palette.Muted)
-                    if (g.kind == GameKind.UPCOMING) Pill(stringResource(R.string.soon), Palette.Accent2)
-                }
-                Text(g.title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                val left = if (g.kind == GameKind.UPCOMING) g.startsAt?.let { stringResource(R.string.starts_x, DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT).format(Date(it))) } else timeLeft(g.endsAt)
-                left?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
-                statuses.forEach { (name, st) -> Row(verticalAlignment = Alignment.CenterVertically) { Text(name, Modifier.weight(1f), style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis); Pill(st.label(), st.color()) } }
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    if (onClaim != null) Button(onClaim) { Text(stringResource(R.string.claim)) }
-                    FilledTonalButton(onOpen) { Icon(Icons.AutoMirrored.Filled.OpenInNew, null, Modifier.size(16.dp)); Text(" " + stringResource(R.string.open)) }
-                    TextButton(onPick) { Text(stringResource(R.string.open_with)) }
-                }
-            }
         }
     }
 }
@@ -362,7 +236,7 @@ fun LoginScreen(nav: NavController, vm: AppViewModel, store: Store, accountId: S
     var failed by remember { mutableStateOf(false) }
     var confirmOut by remember { mutableStateOf(false) }
     DisposableEffect(Unit) { onDispose { web?.destroy() } }
-    Column(Modifier.fillMaxSize().statusBarsPadding()) {
+    Column(Modifier.fillMaxSize()) {
         Row(Modifier.fillMaxWidth().padding(6.dp), verticalAlignment = Alignment.CenterVertically) {
             IconButton({ nav.popBackStack() }) { Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.back)) }
             StoreBadge(store, 32); Spacer(Modifier.width(8.dp))
@@ -386,194 +260,11 @@ fun LoginScreen(nav: NavController, vm: AppViewModel, store: Store, accountId: S
         dismissButton = { TextButton({ confirmOut = false }) { Text(stringResource(R.string.cancel)) } })
 }
 
-// ------------------------------------------------------------------ claim
-@Composable
-fun ClaimScreen(nav: NavController, vm: AppViewModel, key: String?) {
-    val context = LocalContext.current
-    val engine = remember { ClaimEngine(context) }
-    val s by vm.state.collectAsStateWithLifecycle()
-    val targets = remember { Repo.pending(s).filter { key == null || it.second.key == key } }
-    val results = remember { mutableStateListOf<Triple<Account, FreeGame, ClaimStatus>>() }
-    var idx by remember { mutableIntStateOf(0) }
-    var token by remember { mutableStateOf("") }
-    var waitingUser by remember { mutableStateOf(false) }
-    var resumeTick by remember { mutableIntStateOf(0) }
-    val webs = remember { mutableMapOf<String, WebView>() }
-    DisposableEffect(Unit) { onDispose { webs.values.forEach { it.destroy() }; vm.clearStale() } }
-    val current = targets.getOrNull(idx)
-    var webReady by remember { mutableStateOf<String?>(null) }
-    var showPage by remember { mutableStateOf(false) }
-
-    LaunchedEffect(webReady, idx, resumeTick) {
-        val (a, g) = current ?: return@LaunchedEffect
-        val w = webs[a.id] ?: return@LaunchedEffect
-        waitingUser = false
-        vm.repo.record(a, g, ClaimStatus.CLAIMING)
-        // Interactive: if the store shows a real challenge, wait for the user and continue automatically.
-        val out = engine.claim(w, g, reload = resumeTick == 0, interactive = true, adult = vm.repo.current().settings.isAdult(), birthDate = vm.repo.current().settings.birthDate, profile = a.profile) { token = it }
-        vm.repo.record(a, g, out.status, out.detail)
-        if (out.status == ClaimStatus.NEEDS_USER || out.status == ClaimStatus.NEEDS_LOGIN) { waitingUser = true; return@LaunchedEffect }
-        results += Triple(a, g, out.status)
-        resumeTick = 0; idx++
-    }
-
-    Column(Modifier.fillMaxSize().statusBarsPadding()) {
-        Row(Modifier.fillMaxWidth().padding(6.dp), verticalAlignment = Alignment.CenterVertically) {
-            IconButton({ nav.popBackStack() }) { Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.back)) }
-            Text(stringResource(R.string.claiming_x_of_y, (idx + 1).coerceAtMost(targets.size), targets.size), Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
-            val scope = rememberCoroutineScope()
-            val copied = stringResource(R.string.diag_copied)
-            if (current != null) TextButton({
-                val w = webs[current.first.id] ?: return@TextButton
-                scope.launch {
-                    val text = "Free Games Claimer ${BuildConfig.VERSION_NAME} · ${current.second.store} · ${tokenLabelRaw(token)}\n" + engine.diagnose(w, current.second.store)
-                    val cm = context.getSystemService(android.content.ClipboardManager::class.java)
-                    cm.setPrimaryClip(android.content.ClipData.newPlainText("diagnostic", text))
-                    android.widget.Toast.makeText(context, copied, android.widget.Toast.LENGTH_SHORT).show()
-                }
-            }) { Text(stringResource(R.string.diag_copy)) }
-        }
-        if (current == null) {
-            LaunchedEffect(Unit) { if (targets.isNotEmpty()) vm.syncLibraries() }
-            Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(stringResource(if (targets.isEmpty()) R.string.nothing_to_claim else R.string.claim_finished), style = MaterialTheme.typography.headlineSmall)
-                results.forEach { (a, g, st) -> Row(verticalAlignment = Alignment.CenterVertically) { AccountAvatar(a, 30); Spacer(Modifier.width(10.dp)); Column(Modifier.weight(1f)) { Text(g.title, maxLines = 1, overflow = TextOverflow.Ellipsis); Text(a.title(), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }; Pill(st.label(), st.color()) } }
-                Button({ nav.popBackStack() }, Modifier.fillMaxWidth()) { Text(stringResource(R.string.done)) }
-            }
-        } else {
-            val (a, g) = current
-            Column(Modifier.padding(horizontal = 14.dp)) {
-                Card(colors = CardDefaults.cardColors(MaterialTheme.colorScheme.surface), shape = RoundedCornerShape(22.dp)) {
-                    Box {
-                        if (g.imageUrl != null) AsyncImage(g.imageUrl, g.title, Modifier.fillMaxWidth().aspectRatio(16f / 6f), contentScale = ContentScale.Crop)
-                        else Box(Modifier.fillMaxWidth().aspectRatio(16f / 6f).background(g.store.color().copy(alpha = .15f)))
-                        Box(Modifier.matchParentSize().background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(Color.Transparent, MaterialTheme.colorScheme.surface))))
-                        Row(Modifier.align(Alignment.TopStart).padding(10.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) { Pill(g.store.label(), g.store.color()); if (g.isDlc) Pill("DLC", Palette.Muted) }
-                    }
-                    Column(Modifier.padding(start = 14.dp, end = 14.dp, bottom = 14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text(g.title, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            AccountAvatar(a, 30); Spacer(Modifier.width(8.dp))
-                            Text(a.title(), Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            if (!waitingUser) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp, color = g.store.color())
-                        }
-                        ClaimSteps(g.store, token, attention = waitingUser || token in setOf("CAPTCHA", "LOGIN", "AGE", "CONFIRM"), key = "${a.id}|${g.key}")
-                        Text(tokenLabel(token), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    }
-                }
-                if (token == "AGE" && s.settings.birthDate.isBlank()) Text(stringResource(R.string.age_needs_birthdate), style = MaterialTheme.typography.bodySmall, color = Palette.Warn, modifier = Modifier.padding(vertical = 4.dp))
-                if (!waitingUser && token in setOf("CAPTCHA", "LOGIN", "AGE", "CONFIRM")) Text(stringResource(R.string.solve_and_wait), style = MaterialTheme.typography.bodySmall, color = Palette.Warn, modifier = Modifier.padding(vertical = 4.dp))
-                if (waitingUser) {
-                    val st = s.records[com.rfc12.freegames.model.recordKey(a.id, g.key)]
-                    Card(colors = CardDefaults.cardColors(Palette.Warn.copy(alpha = .14f)), modifier = Modifier.padding(vertical = 8.dp)) {
-                        Column(Modifier.padding(12.dp)) {
-                            Text(stringResource(if (st?.status == ClaimStatus.NEEDS_LOGIN) R.string.need_login_body else R.string.need_user_body), color = Palette.Warn)
-                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                Button({ resumeTick++ }) { Text(stringResource(R.string.continue_)) }
-                                OutlinedButton({ results += Triple(a, g, st?.status ?: ClaimStatus.FAILED); resumeTick = 0; idx++ }) { Text(stringResource(R.string.skip)) }
-                            }
-                        }
-                    }
-                }
-            }
-            val needsYou = waitingUser || token in setOf("CAPTCHA", "LOGIN", "AGE", "CONFIRM")
-            Row(Modifier.padding(horizontal = 14.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text(stringResource(R.string.queue), Modifier.weight(1f), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                if (!needsYou) TextButton({ showPage = !showPage }) { Text(stringResource(if (showPage) R.string.hide_page else R.string.show_page)) }
-            }
-            Box(Modifier.fillMaxSize().padding(top = 4.dp)) {
-                // A separate WebView per account so each one uses its own isolated profile.
-                // It stays laid out full size (pages need a real viewport) even when covered.
-                androidx.compose.runtime.key(a.id) {
-                    AndroidView(factory = { c -> (webs[a.id] ?: WebView(c).also { ClaimEngine.configure(it, a.profile); webs[a.id] = it }).also { webReady = a.id } },
-                        modifier = Modifier.fillMaxSize())
-                }
-                if (!needsYou && !showPage) LazyColumn(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background), contentPadding = PaddingValues(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    items(targets.indices.toList()) { i ->
-                        val (ta, tg) = targets[i]
-                        val st = results.firstOrNull { it.first.id == ta.id && it.second.key == tg.key }?.third
-                        Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(MaterialTheme.colorScheme.surface).padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                            if (tg.imageUrl != null) AsyncImage(tg.imageUrl, tg.title, Modifier.width(76.dp).aspectRatio(16f / 9f).clip(RoundedCornerShape(10.dp)), contentScale = ContentScale.Crop)
-                            else StoreBadge(tg.store, 40)
-                            Spacer(Modifier.width(10.dp))
-                            Column(Modifier.weight(1f)) {
-                                Text(tg.title, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                Row(verticalAlignment = Alignment.CenterVertically) { AccountAvatar(ta, 18); Spacer(Modifier.width(6.dp)); Text(ta.title(), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1) }
-                            }
-                            when {
-                                st != null -> Pill(st.label(), st.color())
-                                i == idx -> CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
-                                else -> Pill(stringResource(R.string.queued), Palette.Muted)
-                            }
-                        }
-                    }
-                }
-            }
-        }
-    }
-}
-
-fun tokenLabelRaw(t: String) = t.ifBlank { "WAIT" }
-
-/** Store-specific steps of a claim, lit in real time from the engine's tokens, with an elapsed-time counter. */
-@Composable
-fun ClaimSteps(store: Store, token: String, attention: Boolean, key: String) {
-    val steps = when (store) {
-        Store.STEAM -> listOf(R.string.st_open, R.string.st_license, R.string.st_library)
-        Store.EPIC -> listOf(R.string.st_open, R.string.st_get, R.string.st_checkout, R.string.st_library)
-        Store.GOG -> listOf(R.string.st_open, R.string.st_claim, R.string.st_library)
-    }
-    // Highest step reached so far (never goes backwards while the same game is being claimed).
-    var reached by remember(key) { mutableIntStateOf(0) }
-    val now = when (token) {
-        "DONE", "OWNED" -> steps.size
-        "VERIFY" -> steps.size - 1
-        "PROCESSING", "ORDERED" -> steps.size - 1
-        "ADDING" -> 1
-        "CLICKED" -> 1
-        "CONFIRM" -> if (store == Store.EPIC) 2 else 1
-        else -> 0
-    }
-    if (now > reached) reached = now
-    var seconds by remember(key) { mutableIntStateOf(0) }
-    LaunchedEffect(key) { while (true) { kotlinx.coroutines.delay(1000); seconds++ } }
-    val pulse by androidx.compose.animation.core.rememberInfiniteTransition(label = "p").animateFloat(initialValue = .35f, targetValue = 1f, animationSpec =
-        androidx.compose.animation.core.infiniteRepeatable(androidx.compose.animation.core.tween(700), androidx.compose.animation.core.RepeatMode.Reverse), label = "a")
-    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            steps.forEachIndexed { i, _ ->
-                val c = when {
-                    i < reached -> Palette.Accent
-                    i == reached && attention -> Palette.Warn.copy(alpha = pulse)
-                    i == reached -> store.color().copy(alpha = pulse)
-                    else -> MaterialTheme.colorScheme.surfaceVariant
-                }
-                Box(Modifier.weight(1f).height(6.dp).clip(RoundedCornerShape(50)).background(c))
-            }
-        }
-        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            steps.forEachIndexed { i, r ->
-                Text(stringResource(r), Modifier.weight(1f), style = MaterialTheme.typography.labelSmall, maxLines = 1,
-                    color = if (i <= reached) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
-                    fontWeight = if (i == reached) FontWeight.Bold else FontWeight.Normal)
-            }
-            Text("${seconds}s", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
-    }
-}
-
-@Composable
-fun tokenLabel(t: String): String = if (t.startsWith("ERR:")) stringResource(R.string.tk_error, t.removePrefix("ERR:").take(80)) else stringResource(when (t) {
-    "FALLBACK" -> R.string.tk_fallback; "VERIFY" -> R.string.tk_verify; "LOAD" -> R.string.tk_wait; "ADDING" -> R.string.tk_adding
-    "CLICKED", "PROCESSING" -> R.string.tk_clicked; "LOGIN" -> R.string.tk_login; "CAPTCHA" -> R.string.tk_captcha; "CONFIRM" -> R.string.tk_confirm; "OWNED" -> R.string.tk_owned
-    "DONE" -> R.string.tk_done; "AGE" -> R.string.tk_age; "NONE" -> R.string.tk_none; else -> R.string.tk_wait
-})
-
 // ------------------------------------------------------------------ history
 @Composable
 fun HistoryScreen(vm: AppViewModel) {
     val s by vm.state.collectAsStateWithLifecycle()
-    LazyColumn(Modifier.fillMaxSize().statusBarsPadding(), contentPadding = PaddingValues(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         item {
             Section(stringResource(R.string.tab_history)) { if (s.history.isNotEmpty()) TextButton({ vm.clearHistory() }) { Text(stringResource(R.string.clear)) } }
             val claimed = s.history.filter { it.status == ClaimStatus.CLAIMED }.distinctBy { it.key }.size
@@ -603,8 +294,14 @@ fun SettingsScreen(vm: AppViewModel) {
     var pick by remember { mutableStateOf(false) }
     var confirmWipe by remember { mutableStateOf(false) }
     val browsers = remember { Browsers.installed(context) }
-    Column(Modifier.fillMaxSize().statusBarsPadding().verticalScroll(rememberScrollState()).padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Text(stringResource(R.string.tab_settings), style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
+        var langOpen by remember { mutableStateOf(false) }
+        Group(stringResource(R.string.language)) {
+            val l = com.rfc12.freegames.data.Lang.current()
+            OutlinedButton({ langOpen = true }) { Text(l.flag + "  " + l.label) }
+        }
+        if (langOpen) LanguageDialog({ langOpen = false }) { vm.setLanguage(it); langOpen = false }
         Group(stringResource(R.string.stores)) {
             Store.entries.forEach { store -> Toggle(store.label(), store in st.enabledStores) { vm.storeEnabled(store, it) } }
             Toggle(stringResource(R.string.include_dlc), st.includeDlc) { v -> vm.settings { it.copy(includeDlc = v) } }
@@ -627,12 +324,18 @@ fun SettingsScreen(vm: AppViewModel) {
             if (st.autoCheck) {
                 Text(stringResource(R.string.interval), style = MaterialTheme.typography.labelLarge)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    listOf(6, 12, 24).forEach { h -> FilterChip(st.intervalHours == h, { vm.settings { it.copy(intervalHours = h) } }, label = { Text(stringResource(R.string.every_n_hours, h)) }) }
+                    listOf(3, 6, 12, 24).forEach { h -> FilterChip(st.intervalHours == h, { vm.settings { it.copy(intervalHours = h) } }, label = { Text(stringResource(R.string.every_n_hours, h)) }) }
                 }
                 Toggle(stringResource(R.string.wifi_only), st.wifiOnly) { v -> vm.settings { it.copy(wifiOnly = v) } }
                 Toggle(stringResource(R.string.auto_claim), st.autoClaim, stringResource(R.string.auto_claim_sub)) { v -> vm.settings { it.copy(autoClaim = v) } }
             }
             Toggle(stringResource(R.string.notifications), st.notify) { v -> vm.settings { it.copy(notify = v) } }
+            val free = remember { com.rfc12.freegames.data.Background.unrestricted(context) }
+            if (!free) OutlinedButton({ com.rfc12.freegames.data.Background.askUnrestricted(context) }) { Text(stringResource(R.string.bg_allow)) }
+            if (com.rfc12.freegames.data.Background.hasAutostart()) {
+                Text(stringResource(R.string.autostart_note), style = MaterialTheme.typography.bodySmall, color = Palette.Warn)
+                OutlinedButton({ com.rfc12.freegames.data.Background.openAutostart(context) }) { Text(stringResource(R.string.autostart_open)) }
+            }
             Text(stringResource(R.string.battery_note), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         Group(stringResource(R.string.browser)) {
@@ -647,7 +350,7 @@ fun SettingsScreen(vm: AppViewModel) {
         Group(stringResource(R.string.region)) {
             Text(stringResource(R.string.region_sub), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                (listOf("CO", "MX", "AR", "CL", "PE", "ES", "US", "BR", "FR", "JP") + st.country).distinct().forEach { c -> FilterChip(st.country == c, { vm.settings { it.copy(country = c) }; vm.refresh() }, label = { Text(c) }) }
+                (COUNTRIES + st.country).distinct().forEach { c -> FilterChip(st.country == c, { vm.settings { it.copy(country = c) }; vm.refresh() }, label = { Text(com.rfc12.freegames.data.flagOf(c) + " " + c) }) }
             }
         }
         Group(stringResource(R.string.updates)) {

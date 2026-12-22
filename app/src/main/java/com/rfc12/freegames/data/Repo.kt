@@ -29,7 +29,7 @@ data class Settings(
     val autoCheck: Boolean = true,
     val intervalHours: Int = 12,
     val wifiOnly: Boolean = false,
-    val autoClaim: Boolean = false,
+    val autoClaim: Boolean = true,
     val notify: Boolean = true,
     val includeDlc: Boolean = true,
     /** User confirmed being an adult: content-rating notices are continued automatically. */
@@ -40,6 +40,8 @@ data class Settings(
     val country: String = Locale.getDefault().country.ifBlank { "US" },
     val checkUpdates: Boolean = true,
     val skippedVersion: String = "",
+    /** App language, kept here so background work uses it too. */
+    val language: String = "",
 )
 
 /** Adult when a saved birth date is 18+ years ago (or the user confirmed it explicitly). */
@@ -58,6 +60,9 @@ data class State(
     val accountList: List<Account> = emptyList(),
     val lastCheck: Long = 0,
     val lastErrors: Set<Store> = emptySet(),
+    /** Last finished background run and how many games it claimed. */
+    val lastBackground: Long = 0,
+    val lastBackgroundClaimed: Int = 0,
 )
 
 /** Single JSON document in DataStore: small, atomic and cheap to read in the background. */
@@ -85,7 +90,10 @@ class Repo private constructor(private val context: Context) {
     }
 
     /** Inserts or replaces an account by id. */
-    suspend fun setAccount(a: Account) = update { s -> s.copy(accountList = s.accountList.filter { it.id != a.id } + a) }
+    suspend fun setAccount(a: Account) = update { s -> s.copy(accountList = if (s.accountList.any { it.id == a.id }) s.accountList.map { if (it.id == a.id) a else it } else s.accountList + a) }
+
+    /** Changes one account in place, on top of its latest saved version. */
+    suspend fun editAccount(id: String, f: (Account) -> Account) = update { s -> s.copy(accountList = s.accountList.map { if (it.id == id) f(it) else it }) }
 
     suspend fun removeAccount(id: String) = update { s -> s.copy(accountList = s.accountList.filter { it.id != id }, records = s.records.filterKeys { !it.startsWith("$id|") }) }
 
@@ -110,14 +118,36 @@ class Repo private constructor(private val context: Context) {
             s.records[recordKey(account.id, game.key)]?.status in setOf(ClaimStatus.CLAIMED, ClaimStatus.ALREADY_OWNED)
 
         /** Free games still to claim, without the account dimension (for the game list). */
-        fun pendingGames(s: State): List<FreeGame> = s.games.filter { g ->
-            g.kind == com.rfc12.freegames.model.GameKind.FREE_TO_KEEP && g.store in s.settings.enabledStores && (s.settings.includeDlc || !g.isDlc)
+        fun pendingGames(s: State, now: Long = System.currentTimeMillis()): List<FreeGame> = s.games.filter { g ->
+            g.kind == com.rfc12.freegames.model.GameKind.FREE_TO_KEEP && (g.endsAt == null || g.endsAt > now) && g.store in s.settings.enabledStores && (s.settings.includeDlc || !g.isDlc)
         }
 
-        /** (account, game) pairs still to claim on connected accounts. */
-        fun pending(s: State, onlyAuto: Boolean = false): List<Pair<Account, FreeGame>> =
+        fun countryOf(s: State, a: Account): String = a.country.ifBlank { s.settings.country }
+
+        /** Store countries to query: those of the connected accounts, or the default region without accounts. */
+        fun countries(s: State): Map<Store, Set<String>> = s.settings.enabledStores.associateWith { st ->
+            s.accountList.filter { it.store == st && it.connected }.map { countryOf(s, it) }.toSet().ifEmpty { setOf(s.settings.country) }
+        }
+
+        const val RETRY_MS = 20 * 3_600_000L
+
+        private fun recentlyBlocked(s: State, a: Account, g: FreeGame, now: Long): Boolean {
+            val r = s.records[recordKey(a.id, g.key)] ?: return false
+            return when (r.status) {
+                ClaimStatus.NEEDS_USER, ClaimStatus.NEEDS_BASE -> now - r.at < RETRY_MS
+                ClaimStatus.FAILED -> now - r.at < 3_600_000L
+                else -> false
+            }
+        }
+
+        /**
+         * (account, game) pairs still to claim on connected accounts, only with games offered in each
+         * account's country. In the background ([onlyAuto]) an attempt that needed the user or a paid
+         * base game is not repeated until [RETRY_MS] has passed.
+         */
+        fun pending(s: State, onlyAuto: Boolean = false, now: Long = System.currentTimeMillis()): List<Pair<Account, FreeGame>> =
             s.accountList.filter { it.connected && (!onlyAuto || it.autoClaim) }.flatMap { a ->
-                pendingGames(s).filter { it.store == a.store && !isDone(s, a, it) }.map { a to it }
+                pendingGames(s, now).filter { it.store == a.store && it.availableIn(countryOf(s, a)) && !isDone(s, a, it) && !(onlyAuto && recentlyBlocked(s, a, it, now)) }.map { a to it }
             }
     }
 }

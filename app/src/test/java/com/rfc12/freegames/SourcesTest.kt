@@ -145,4 +145,73 @@ class ClaimLogicTest {
         assertTrue(UpdateChecker.isNewer("v0.2.0", "0.1.0"))
         assertFalse(UpdateChecker.isNewer("v0.1.0", "0.1.0"))
     }
+
+    @Test fun epicAddOnKeepsItsPageAndKnowsItsBaseGame() {
+        val body = """{"data":{"Catalog":{"searchStore":{"elements":[{"title":"Free Skin","id":"7","namespace":"ns","productSlug":null,"offerType":"ADD_ON",
+          "offerMappings":[{"pageSlug":"some-game-free-skin-1a2b3c","pageType":"addon--cms-hybrid"}],"catalogNs":{"mappings":[{"pageSlug":"some-game-4d5e6f","pageType":"productHome"}]},
+          "promotions":{"promotionalOffers":[{"promotionalOffers":[{"startDate":"2026-12-10T16:00:00.000Z","endDate":"2026-12-17T16:00:00.000Z","discountSetting":{"discountPercentage":0}}]}],"upcomingPromotionalOffers":[]}}]}}}}"""
+        val g = Sources.parseEpic(body, java.time.Instant.parse("2026-12-13T12:00:00Z").toEpochMilli(), "es-ES").single()
+        assertTrue(g.isDlc)
+        assertEquals("https://store.epicgames.com/es-ES/p/some-game-free-skin-1a2b3c", g.pageUrl)
+        assertEquals("https://store.epicgames.com/es-ES/p/some-game-4d5e6f", g.baseUrl)
+        assertEquals("Some Game", g.baseTitle)
+    }
+
+    @Test fun steamAddOnDetails() {
+        val g = Sources.parseSteam("""{"results_html":"<a href=\"https://store.steampowered.com/app/3896600/X/\" class=\"search_result_row\"><span class=\"title\">Legacy Costumes</span><div data-discount=\"100\"></div></a>"}""").single()
+        val d = Sources.parseSteamDetails("""{"3896600":{"success":true,"data":{"type":"dlc","name":"X","is_free":true,"header_image":"https://i/h.jpg","fullgame":{"appid":"2738170","name":"Edge of Memories"},"price_overview":{"discount_percent":100}}}}""", "3896600")!!
+        val paid = Sources.parseSteamDetails("""{"2738170":{"success":true,"data":{"type":"game","is_free":false,"price_overview":{"discount_percent":0}}}}""", "2738170")!!
+        val e = Sources.enrich(g, d, paid)
+        assertTrue(e.isDlc); assertEquals("2738170", e.baseId); assertEquals("Edge of Memories", e.baseTitle); assertEquals(false, e.baseFree)
+        assertEquals(true, Sources.enrich(g, d, paid.copy(isFree = true)).baseFree)
+        assertEquals(null, Sources.parseSteamDetails("""{"1":{"success":false}}""", "1"))
+        val js = ClaimEngine.scriptFor(Store.STEAM, game = e.copy(baseFree = true))
+        assertTrue(js.contains("var BASE='2738170';var BASEFREE=true;"))
+    }
+
+    @Test fun eachAccountOnlyGetsGamesOfItsCountry() {
+        val base = Sources.parseSteam("""{"results_html":"<a href=\"https://store.steampowered.com/app/1/A/\" class=\"search_result_row\"><span class=\"title\">A</span><div data-discount=\"100\"></div></a><a href=\"https://store.steampowered.com/app/2/B/\" class=\"search_result_row\"><span class=\"title\">B</span><div data-discount=\"100\"></div></a>"}""")
+        val games = Sources.merge(listOf(base[0].copy(countries = setOf("CO")), base[0].copy(countries = setOf("MX")), base[1].copy(countries = setOf("MX"))))
+        assertEquals(setOf("CO", "MX"), games[0].countries)
+        val co = Account(Store.STEAM, connected = true, id = "co", country = "CO")
+        val mx = Account(Store.STEAM, connected = true, id = "mx", country = "MX")
+        val auto = Account(Store.STEAM, connected = true, id = "df")
+        val s = State(settings = Settings(country = "CO"), games = games, accountList = listOf(co, mx, auto))
+        assertEquals(listOf("co:A", "mx:A", "mx:B", "df:A"), Repo.pending(s).map { it.first.id + ":" + it.second.title })
+        assertEquals(setOf("CO", "MX"), Repo.countries(s)[Store.STEAM])
+        assertEquals(setOf("CO"), Repo.countries(s)[Store.EPIC])
+    }
+
+    @Test fun backgroundDoesNotRepeatBlockedClaims() {
+        val g = com.rfc12.freegames.model.FreeGame("STEAM:app:1", Store.STEAM, "A", "u", "u")
+        val a = Account(Store.STEAM, connected = true, id = "a")
+        val now = 100_000_000_000L
+        fun st(status: ClaimStatus, at: Long) = State(games = listOf(g), accountList = listOf(a), records = mapOf(recordKey("a", g.key) to ClaimRecord("k", "A", Store.STEAM, status, at)))
+        assertTrue(Repo.pending(st(ClaimStatus.NEEDS_BASE, now - 1000), true, now).isEmpty())
+        assertEquals(1, Repo.pending(st(ClaimStatus.NEEDS_BASE, now - 1000), false, now).size)
+        assertEquals(1, Repo.pending(st(ClaimStatus.NEEDS_USER, now - Repo.RETRY_MS - 1), true, now).size)
+        assertTrue(Repo.pending(State(games = listOf(g.copy(endsAt = now - 1)), accountList = listOf(a)), false, now).isEmpty())
+    }
+
+    @Test fun nextGiveawayDate() {
+        val now = 1_000_000L
+        val u = com.rfc12.freegames.model.FreeGame("EPIC:1", Store.EPIC, "?", "u", "u", kind = GameKind.UPCOMING, startsAt = now + 5000)
+        val s = State(games = listOf(u.copy(key = "EPIC:2", startsAt = now + 9000), u, u.copy(key = "EPIC:3", startsAt = now - 1)))
+        assertEquals(now + 5000, com.rfc12.freegames.work.Scheduler.nextStart(s, now))
+        assertEquals(null, com.rfc12.freegames.work.Scheduler.nextStart(State(), now))
+    }
+
+    @Test fun countryAndFlags() {
+        assertEquals("CO", ClaimEngine.countryFromCookies("a=1; steamCountry=CO%7Cabc; b=2"))
+        assertEquals("MX", ClaimEngine.countryFromCookies("gog_lc=MX_USD_en-US"))
+        assertEquals("", ClaimEngine.countryFromCookies(null))
+        assertEquals("\uD83C\uDDE8\uD83C\uDDF4", com.rfc12.freegames.data.flagOf("CO"))
+        assertEquals("", com.rfc12.freegames.data.flagOf("x"))
+    }
+
+    @Test fun addOnOutcomes() {
+        assertEquals(ClaimStatus.NEEDS_BASE, ClaimEngine.interpret(listOf("CLICKED", "NEEDBASE"), false).status)
+        assertEquals("with_base", ClaimEngine.interpret(listOf("CLICKED", "BASE", "DONEBASE"), false).detail)
+        assertEquals(ClaimStatus.FAILED, ClaimEngine.interpret(listOf("CLICKED", "PAID"), false).status)
+    }
 }

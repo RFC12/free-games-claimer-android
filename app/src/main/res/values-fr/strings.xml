@@ -147,6 +147,43 @@
     <string name="st_checkout">Commande</string>
     <string name="st_claim">Réclamer</string>
     <string name="tk_adding">ajout de la licence gratuite</string>
+    <string name="language">Langue</string>
+    <string name="all">Tous</string>
+    <string name="add">Ajouter</string>
+    <string name="addon">Extension</string>
+    <string name="addons">Extensions</string>
+    <string name="syncing_short">Vérification en cours</string>
+    <string name="start_title">Connecte ton premier compte</string>
+    <string name="start_body">Les jeux gratuits de ton pays seront ajoutés à ta bibliothèque.</string>
+    <string name="waiting_title">à réclamer</string>
+    <string name="all_done_title">Tout est réclamé</string>
+    <string name="next_gift_x">Prochain cadeau : %1$s</string>
+    <string name="claim_everything">Tout réclamer</string>
+    <string name="bg_off">Réclamation automatique désactivée dans les Réglages</string>
+    <string name="bg_on">Réclame tout seul, même l\'app fermée</string>
+    <string name="bg_on_last">Réclame tout seul, même l\'app fermée. Dernier passage : %1$s, %2$s réclamés</string>
+    <string name="bg_limited">L\'économie de batterie peut bloquer les réclamations quand l\'app est fermée.</string>
+    <string name="bg_allow">Autoriser sans limite de batterie</string>
+    <string name="autostart_note">Sur cette marque de téléphone, active aussi le démarrage automatique de l\'app. Sinon, le système l\'empêche de travailler une fois fermée.</string>
+    <string name="autostart_open">Ouvrir le démarrage automatique</string>
+    <string name="up_to_date_short">À jour</string>
+    <string name="auto_account">Réclamer automatiquement</string>
+    <string name="auto_account_sub">Jeux et extensions gratuits, même l\'app fermée</string>
+    <string name="region_detected">Détectée dans la boutique</string>
+    <string name="region_manual">Choisie par toi</string>
+    <string name="region_default">Pas encore détectée : celle des Réglages est utilisée</string>
+    <string name="open_account">Ouvrir le compte</string>
+    <string name="sign_in_again">Se reconnecter</string>
+    <string name="base_free_x">Pour %1$s. Le jeu est gratuit et sera ajouté aussi.</string>
+    <string name="base_paid_x">Pour %1$s. Tu dois posséder ce jeu, qui est payant.</string>
+    <string name="base_unknown_x">Pour %1$s. Si le jeu est gratuit, il sera ajouté aussi.</string>
+    <string name="st_needs_base">Jeu manquant</string>
+    <string name="tk_base">ajout de %1$s d\'abord</string>
+    <string name="tk_base_any">ajout du jeu d\'abord</string>
+    <string name="done_x_of_y">%1$s sur %2$s terminés</string>
+    <string name="diag_short">Diagnostic</string>
+    <string name="for_account_x">Pour %1$s</string>
+    <string name="at_the_end">Besoin de toi à la fin</string>
     <plurals name="new_free_games">
         <item quantity="one">%1$d nouveau jeu gratuit</item>
         <item quantity="other">%1$d nouveaux jeux gratuits</item>
@@ -158,5 +195,17 @@
     <plurals name="n_accounts">
         <item quantity="one">%1$d compte</item>
         <item quantity="other">%1$d comptes</item>
+    </plurals>
+    <plurals name="n_pending">
+        <item quantity="one">%1$d en attente</item>
+        <item quantity="other">%1$d en attente</item>
+    </plurals>
+    <plurals name="in_library">
+        <item quantity="one">%1$d jeu dans ta bibliothèque</item>
+        <item quantity="other">%1$d jeux dans ta bibliothèque</item>
+    </plurals>
+    <plurals name="not_claimed">
+        <item quantity="one">%1$d non réclamé</item>
+        <item quantity="other">%1$d non réclamés</item>
     </plurals>
 </resources>

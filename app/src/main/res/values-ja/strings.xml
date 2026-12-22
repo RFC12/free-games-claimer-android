@@ -147,6 +147,43 @@
     <string name="st_checkout">注文</string>
     <string name="st_claim">受け取り</string>
     <string name="tk_adding">無料ライセンスを追加中</string>
+    <string name="language">言語</string>
+    <string name="all">すべて</string>
+    <string name="add">追加</string>
+    <string name="addon">追加コンテンツ</string>
+    <string name="addons">追加コンテンツ</string>
+    <string name="syncing_short">ライブラリを確認中</string>
+    <string name="start_title">最初のアカウントを接続</string>
+    <string name="start_body">お住まいの国の無料ゲームがライブラリに追加されます。</string>
+    <string name="waiting_title">件を受け取れます</string>
+    <string name="all_done_title">すべて受け取り済み</string>
+    <string name="next_gift_x">次の配布：%1$s</string>
+    <string name="claim_everything">すべて受け取る</string>
+    <string name="bg_off">自動受け取りは設定でオフになっています</string>
+    <string name="bg_on">アプリを閉じていても自動で受け取ります</string>
+    <string name="bg_on_last">アプリを閉じていても自動で受け取ります。前回：%1$s、%2$s件</string>
+    <string name="bg_limited">電池の最適化により、アプリを閉じている間の受け取りが止まることがあります。</string>
+    <string name="bg_allow">電池の制限なしで許可</string>
+    <string name="autostart_note">このメーカーの端末では、アプリの自動起動もオンにしてください。オフのままだと、閉じている間は動作できません。</string>
+    <string name="autostart_open">自動起動を開く</string>
+    <string name="up_to_date_short">完了</string>
+    <string name="auto_account">自動で受け取る</string>
+    <string name="auto_account_sub">無料ゲームと追加コンテンツを、アプリを閉じていても受け取ります</string>
+    <string name="region_detected">ストアから検出</string>
+    <string name="region_manual">手動で選択</string>
+    <string name="region_default">未検出：設定の地域を使用中</string>
+    <string name="open_account">アカウントを開く</string>
+    <string name="sign_in_again">再ログイン</string>
+    <string name="base_free_x">%1$s用。本体は無料なので一緒に追加されます。</string>
+    <string name="base_paid_x">%1$s用。有料の本体が必要です。</string>
+    <string name="base_unknown_x">%1$s用。本体が無料なら一緒に追加されます。</string>
+    <string name="st_needs_base">本体なし</string>
+    <string name="tk_base">先に%1$sを追加中</string>
+    <string name="tk_base_any">先に本体を追加中</string>
+    <string name="done_x_of_y">%2$s件中%1$s件完了</string>
+    <string name="diag_short">診断</string>
+    <string name="for_account_x">%1$s用</string>
+    <string name="at_the_end">最後に確認</string>
     <plurals name="new_free_games">
         <item quantity="other">新しい無料ゲーム%1$d件</item>
     </plurals>
@@ -155,5 +192,14 @@
     </plurals>
     <plurals name="n_accounts">
         <item quantity="other">%1$d件のアカウント</item>
+    </plurals>
+    <plurals name="n_pending">
+        <item quantity="other">残り%1$d件</item>
+    </plurals>
+    <plurals name="in_library">
+        <item quantity="other">%1$d件をライブラリに追加</item>
+    </plurals>
+    <plurals name="not_claimed">
+        <item quantity="other">%1$d件は未受け取り</item>
     </plurals>
 </resources>

@@ -19,4 +19,9 @@ adb shell input swipe $((W/2)) $((H*7/10)) $((W/2)) $((H*2/10)) 400; shot "02_fr
 adb shell input swipe $((W/2)) $((H*7/10)) $((W/2)) $((H*2/10)) 400; shot "03_more_es"
 adb shell input tap $((W/2)) $BAR_Y; shot "04_history_es"
 adb shell input tap $((W*5/6)) $BAR_Y; shot "05_settings_es"
+for D in home claim end; do
+  adb shell am force-stop $PKG; adb shell am start -W -n $PKG/.MainActivity --es demo $D; shot "demo_$D" 6
+done
+adb shell am force-stop $PKG; adb shell am start -W -n $PKG/.MainActivity --es demo home; sleep 5
+adb shell input swipe $((W/2)) $((H*7/10)) $((W/2)) $((H*2/10)) 400; shot "demo_home2" 2
 ls -l screenshots

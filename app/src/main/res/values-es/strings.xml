@@ -147,6 +147,43 @@
     <string name="st_checkout">Pedido</string>
     <string name="st_claim">Reclamar</string>
     <string name="tk_adding">agregando la licencia gratuita</string>
+    <string name="language">Idioma</string>
+    <string name="all">Todos</string>
+    <string name="add">Añadir</string>
+    <string name="addon">Complemento</string>
+    <string name="addons">Complementos</string>
+    <string name="syncing_short">Revisando bibliotecas</string>
+    <string name="start_title">Conecta tu primera cuenta</string>
+    <string name="start_body">Los juegos gratis de tu país se añadirán a tu biblioteca.</string>
+    <string name="waiting_title">por reclamar</string>
+    <string name="all_done_title">Todo reclamado</string>
+    <string name="next_gift_x">Próximo regalo: %1$s</string>
+    <string name="claim_everything">Reclamar todo</string>
+    <string name="bg_off">Reclamo automático desactivado en Ajustes</string>
+    <string name="bg_on">Reclama solo con la app cerrada</string>
+    <string name="bg_on_last">Reclama solo con la app cerrada. Última vez: %1$s, %2$s reclamados</string>
+    <string name="bg_limited">El ahorro de batería puede frenar los reclamos con la app cerrada.</string>
+    <string name="bg_allow">Permitir sin límite de batería</string>
+    <string name="autostart_note">En esta marca de teléfono, activa también el inicio automático de la app. Sin eso, el sistema no la deja trabajar cerrada.</string>
+    <string name="autostart_open">Abrir inicio automático</string>
+    <string name="up_to_date_short">Al día</string>
+    <string name="auto_account">Reclamar automáticamente</string>
+    <string name="auto_account_sub">Juegos y complementos gratis, también con la app cerrada</string>
+    <string name="region_detected">Detectada en la tienda</string>
+    <string name="region_manual">Elegida por ti</string>
+    <string name="region_default">Aún sin detectar: se usa la de Ajustes</string>
+    <string name="open_account">Abrir cuenta</string>
+    <string name="sign_in_again">Volver a iniciar sesión</string>
+    <string name="base_free_x">Es de %1$s. El juego es gratis y se añade solo.</string>
+    <string name="base_paid_x">Es de %1$s. Necesitas tener ese juego, que es de pago.</string>
+    <string name="base_unknown_x">Es de %1$s. Si el juego está gratis, se añade solo.</string>
+    <string name="st_needs_base">Falta el juego</string>
+    <string name="tk_base">añadiendo primero %1$s</string>
+    <string name="tk_base_any">añadiendo primero el juego</string>
+    <string name="done_x_of_y">%1$s de %2$s listos</string>
+    <string name="diag_short">Diagnóstico</string>
+    <string name="for_account_x">Para %1$s</string>
+    <string name="at_the_end">Te necesita al final</string>
     <plurals name="new_free_games">
         <item quantity="one">%1$d juego gratis nuevo</item>
         <item quantity="other">%1$d juegos gratis nuevos</item>
@@ -158,5 +195,17 @@
     <plurals name="n_accounts">
         <item quantity="one">%1$d cuenta</item>
         <item quantity="other">%1$d cuentas</item>
+    </plurals>
+    <plurals name="n_pending">
+        <item quantity="one">%1$d pendiente</item>
+        <item quantity="other">%1$d pendientes</item>
+    </plurals>
+    <plurals name="in_library">
+        <item quantity="one">%1$d juego en tu biblioteca</item>
+        <item quantity="other">%1$d juegos en tu biblioteca</item>
+    </plurals>
+    <plurals name="not_claimed">
+        <item quantity="one">%1$d sin reclamar</item>
+        <item quantity="other">%1$d sin reclamar</item>
     </plurals>
 </resources>

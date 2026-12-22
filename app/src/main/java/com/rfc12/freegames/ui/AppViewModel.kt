@@ -28,39 +28,18 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     val syncing = MutableStateFlow(false)
     private var autoSynced = false
 
-    /**
-     * Reads every connected account's library status for the current free games (read-only,
-     * hidden WebViews) and updates Claimed / pending accordingly.
-     */
+    /** Updates accounts (country, picture) and marks what each one already owns. Read-only, hidden WebViews. */
     fun syncLibraries(auto: Boolean = false) = viewModelScope.launch {
         if (syncing.value || (auto && autoSynced)) return@launch
         autoSynced = true
         syncing.value = true
-        val engine = com.rfc12.freegames.claim.ClaimEngine(getApplication())
-        val s = repo.current()
-        val games = Repo.pendingGames(s)
-        for (a0 in s.accountList.filter { it.connected }) {
-            // One-time: fetch the profile picture for accounts connected before avatars existed.
-            val a = if (a0.avatarUrl.isBlank()) {
-                val w = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) { engine.newWebView(a0.profile) }
-                try { engine.checkAccount(w, a0).also { if (it.connected) repo.setAccount(it) } } finally { kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) { w.destroy() } }
-            } else a0
-            if (!a.connected) continue
-            val mine = games.filter { it.store == a.store }
-            if (mine.isEmpty()) continue
-            val web = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) { engine.newWebView(a.profile) }
-            try {
-                for (g in mine) {
-                    when (engine.checkOwned(web, g)) {
-                        "OWNED" -> if (!Repo.isDone(repo.current(), a, g)) repo.record(a, g, ClaimStatus.CLAIMED, "library")
-                        "NOT_OWNED" -> if (Repo.isDone(repo.current(), a, g)) repo.update { st -> st.copy(records = st.records - com.rfc12.freegames.model.recordKey(a.id, g.key)) }
-                        "LOGIN" -> repo.setAccount(a.copy(connected = false))
-                    }
-                }
-            } finally { kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) { web.destroy() } }
-        }
-        syncing.value = false
+        try {
+            val engine = com.rfc12.freegames.claim.ClaimEngine(getApplication())
+            if (com.rfc12.freegames.work.Library.completeAccounts(repo, engine, everyMs = if (auto) 6 * 3_600_000L else 0)) refresh().join()
+            com.rfc12.freegames.work.Library.sync(repo, engine)
+        } finally { syncing.value = false }
     }
+
     val update = MutableStateFlow<UpdateResult?>(null)
     private var autoUpdateChecked = false
 
@@ -70,12 +49,12 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     fun refresh() = viewModelScope.launch {
         if (refreshing.value) return@launch
         refreshing.value = true
-        val s = repo.current().settings
-        val res = Sources.fetchAll(s.country, s.enabledStores)
-        repo.update { st ->
+        val res = Sources.fetchAll(Repo.countries(repo.current()))
+        val now = repo.update { st ->
             val kept = st.games.filter { it.store in res.failedStores }
-            st.copy(games = res.games + kept, lastCheck = System.currentTimeMillis(), lastErrors = res.failedStores, seen = st.seen + res.games.map { it.key })
+            st.copy(games = res.games + kept, lastCheck = System.currentTimeMillis(), lastErrors = res.failedStores, seen = st.seen + res.games.filter { it.kind == com.rfc12.freegames.model.GameKind.FREE_TO_KEEP }.map { it.key })
         }
+        Scheduler.atNextGiveaway(getApplication(), now)
         refreshing.value = false
     }
 
@@ -85,6 +64,22 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun setAccount(a: Account) = viewModelScope.launch { repo.setAccount(a) }
+    fun editAccount(id: String, f: (Account) -> Account) = viewModelScope.launch { repo.editAccount(id, f) }
+
+    /** Country chosen by hand for one account ("" goes back to the detected one). */
+    fun setCountry(a: Account, country: String) = viewModelScope.launch {
+        repo.editAccount(a.id) { it.copy(country = country, countryManual = country.isNotBlank(), checkedAt = if (country.isBlank()) 0 else it.checkedAt) }
+        refresh()
+    }
+
+    /** Changes the app language everywhere: screens, store pages, game list and notifications. */
+    fun setLanguage(code: String) = viewModelScope.launch {
+        com.rfc12.freegames.data.Lang.code = code
+        repo.update { it.copy(settings = it.settings.copy(language = code)) }
+        androidx.appcompat.app.AppCompatDelegate.setApplicationLocales(androidx.core.os.LocaleListCompat.forLanguageTags(code))
+        refresh()
+    }
+
     fun removeAccount(a: Account) = viewModelScope.launch {
         com.rfc12.freegames.claim.ClaimEngine(getApplication()).signOut(a.store, a.profile)
         repo.removeAccount(a.id)
