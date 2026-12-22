@@ -459,13 +459,13 @@ function visibleChallenge(doc){
         val script = scriptFor(game.store, adult, birthDate, game)
         val frame = if (game.store == Store.EPIC) withContext(Dispatchers.Main) { FrameBridge.attach(web) } else null
         try {
-        return claimLoop(web, game, timeoutMs, interactive, userWaitMs, script, tokens, frame, onProgress)
+        return claimLoop(web, game, timeoutMs, interactive, userWaitMs, script, tokens, frame, profile, onProgress)
         } finally { if (frame != null) withContext(Dispatchers.Main) { frame.detach() } }
     }
 
-    private suspend fun claimLoop(web: WebView, game: FreeGame, timeoutMs: Long, interactive: Boolean, userWaitMs: Long, script: String, tokens: MutableList<String>, frame: FrameBridge?, onProgress: (String) -> Unit): Outcome {
+    private suspend fun claimLoop(web: WebView, game: FreeGame, timeoutMs: Long, interactive: Boolean, userWaitMs: Long, script: String, tokens: MutableList<String>, frame: FrameBridge?, profile: String, onProgress: (String) -> Unit): Outcome {
         var lastActive = System.currentTimeMillis(); var usedFallback = false; var lastError = ""
-        var lastClick = 0L; var verified = false
+        var lastClick = 0L; var verified = false; var renewed = false
         val start = System.currentTimeMillis()
         var clicks = 0
         var deadline = start + timeoutMs
@@ -474,6 +474,11 @@ function visibleChallenge(doc){
             var tok = eval(web, script).ifBlank { "WAIT" }.let { if (it.startsWith("ERR:")) { lastError = it; "WAIT" } else it }
             // The checkout frame reports by itself (it may be cross-origin).
             frame?.take()?.let { ft -> if (tok == "WAIT" || tok == "CLICKED" || ft == "DONE") tok = if (ft == "ORDERED") "PROCESSING" else ft }
+            if (tok == "LOGIN" && !renewed) {
+                renewed = true; onProgress("LOAD")
+                if (restoreSession(web, game.store, profile)) { deadline = maxOf(deadline, System.currentTimeMillis() + timeoutMs); load(web, startUrl(game)); continue }
+                load(web, startUrl(game))
+            }
             tokens += tok; onProgress(if (lastError.isNotEmpty() && tok == "WAIT") lastError else tok)
             when (tok) {
                 "REGION" -> return Outcome(ClaimStatus.FAILED, "region")
@@ -551,13 +556,49 @@ function visibleChallenge(doc){
     /** Short, shareable page report (button labels, dialogs, frames) for debugging a stuck claim. No passwords or cookies. */
     suspend fun diagnose(web: WebView, store: Store = Store.EPIC): String = eval(web, guarded(DIAG_SCRIPT)).replace("\\n", "\n").replace("\\\"", "\"")
 
+    /**
+     * A store's short-lived pass can expire while the sign-in itself is still valid. This asks the store to renew it,
+     * the same way its own site does, so the user is not signed out by mistake. False when there is nothing to renew.
+     */
+    suspend fun restoreSession(web: WebView, store: Store, profile: String): Boolean {
+        when (store) {
+            Store.STEAM -> {
+                val has = withContext(Dispatchers.Main) { cookies(profile).getCookie("https://login.steampowered.com")?.contains("steamRefresh_steam") == true }
+                if (!has) return false
+                load(web, "https://login.steampowered.com/jwt/refresh?redir=https%3A%2F%2Fstore.steampowered.com%2Faccount%2F")
+            }
+            Store.EPIC -> load(web, "https://www.epicgames.com/id/login?redirectUrl=https%3A%2F%2Fwww.epicgames.com%2Faccount%2Fpersonal")
+            Store.GOG -> return false
+        }
+        repeat(8) {
+            delay(1000)
+            val u = withContext(Dispatchers.Main) { web.url }.orEmpty()
+            if (u.startsWith("https://") && Uri.parse(u).host == Uri.parse(store.accountUrl).host && !store.isLoginUrl(u)) { withContext(Dispatchers.Main) { cookies(profile).flush() }; return true }
+        }
+        return false
+    }
+
+    /** True when the page on screen already belongs to a signed-in user (used to finish the sign-in by itself). */
+    suspend fun looksSignedIn(web: WebView, store: Store): Boolean {
+        val u = withContext(Dispatchers.Main) { web.url }.orEmpty()
+        return when (store) {
+            Store.EPIC -> Regex("https://(www|store)\\.epicgames\\.com/(?!id/).*").matches(u)
+            Store.STEAM -> u.startsWith("https://store.steampowered.com/") && "/login" !in u && eval(web, "(function(){return (typeof g_AccountID!=='undefined'&&g_AccountID>0)||!!document.querySelector('#account_pulldown')?'1':'0'})()") == "1"
+            Store.GOG -> {
+                if (!u.startsWith("https://www.gog.com/")) return false
+                eval(web, "(function(){if(!window.__fgcAsk){window.__fgcAsk=1;fetch('/userData.json',{credentials:'include'}).then(function(r){return r.json()}).then(function(d){window.__fgcIn=d&&d.isLoggedIn?'1':'0';window.__fgcAsk=0}).catch(function(){window.__fgcAsk=0})}return window.__fgcIn||'0'})()") == "1"
+            }
+        }
+    }
+
     /** Opens the store account page: a redirect to sign-in means there is no session. */
     suspend fun checkAccount(web: WebView, account: Account): Account {
         val store = account.store
         val finalUrl = load(web, store.accountUrl) ?: return account // no answer (offline): keep what we knew
         delay(2500)
         val current = withContext(Dispatchers.Main) { web.url } ?: finalUrl
-        val connected = !store.isLoginUrl(current)
+        val connected = !store.isLoginUrl(current) || restoreSession(web, store, account.profile)
+        if (connected) withContext(Dispatchers.Main) { cookies(account.profile).flush() }
         val name = if (connected) eval(web, NAME_SCRIPT).replace("\\n", " ").take(40) else ""
         val avatar = if (connected) eval(web, guarded(AVATAR_SCRIPT)).replace("\\/", "/").takeIf { it.startsWith("https://") } ?: "" else ""
         val country = if (!connected) "" else eval(web, guarded(COUNTRY_SCRIPT)).takeIf { it.length == 2 && it.all { c -> c in 'A'..'Z' } }

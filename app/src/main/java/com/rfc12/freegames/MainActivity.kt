@@ -10,7 +10,11 @@ import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.graphics.Color
 import androidx.lifecycle.lifecycleScope
+import com.rfc12.freegames.data.AppUpdater
+import com.rfc12.freegames.data.Foreground
 import com.rfc12.freegames.data.Lang
+import com.rfc12.freegames.data.UpdateState
+import com.rfc12.freegames.work.ClaimLock
 import com.rfc12.freegames.data.Repo
 import com.rfc12.freegames.ui.AppRoot
 import com.rfc12.freegames.work.Notify
@@ -23,6 +27,14 @@ class FgcApp : Application() {
     override fun onCreate() {
         super.onCreate()
         Notify.channels(this)
+        registerActivityLifecycleCallbacks(Foreground)
+        // A verified update waits until the app leaves the screen and nothing is being claimed.
+        Foreground.onHidden = {
+            if (AppUpdater.state.value is UpdateState.Ready) CoroutineScope(Dispatchers.Default).launch {
+                kotlinx.coroutines.delay(15_000)
+                if (!Foreground.visible && ClaimLock.live.value == null) AppUpdater.autoUpdate(this@FgcApp)
+            }
+        }
         CoroutineScope(Dispatchers.Default).launch {
             val s = Repo.get(this@FgcApp).current()
             Scheduler.apply(this@FgcApp, s.settings)

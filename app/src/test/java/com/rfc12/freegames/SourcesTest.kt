@@ -218,4 +218,9 @@ class ClaimLogicTest {
         assertEquals("with_base", ClaimEngine.interpret(listOf("CLICKED", "BASE", "DONEBASE"), false).detail)
         assertEquals(ClaimStatus.FAILED, ClaimEngine.interpret(listOf("CLICKED", "PAID"), false).status)
     }
+
+    @Test fun regionFromTheStoreAnswer() {
+        assertEquals("CO", com.rfc12.freegames.data.Region.fromHeaders(listOf("a=1", "steamCountry=CO%7Cae11; path=/; secure")))
+        assertEquals(null, com.rfc12.freegames.data.Region.fromHeaders(listOf("other=XX")))
+    }
 }

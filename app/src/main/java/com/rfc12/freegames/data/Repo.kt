@@ -42,6 +42,11 @@ data class Settings(
     val skippedVersion: String = "",
     /** App language, kept here so background work uses it too. */
     val language: String = "",
+    /** The region follows the connection ([Region]) until the user picks one. */
+    val countryAuto: Boolean = true,
+    /** Set-up window: the user chose not to see it again / already opened the phone's autostart list. */
+    val setupNever: Boolean = false,
+    val autostartSeen: Boolean = false,
 )
 
 /** Adult when a saved birth date is 18+ years ago (or the user confirmed it explicitly). */

@@ -64,6 +64,7 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -272,7 +273,7 @@ private fun AccountRail(ui: ClaimUi) {
             Column(Modifier.width(84.dp).alpha(if (isActive || done == mine.size) 1f else .5f), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Box(contentAlignment = Alignment.Center) {
                     CircularProgressIndicator(progress = { p }, modifier = Modifier.size(64.dp), strokeWidth = 4.dp, color = if (done == mine.size) Palette.Accent else a.store.color(), trackColor = MaterialTheme.colorScheme.surfaceVariant, gapSize = 0.dp)
-                    AccountAvatar(a, 50)
+                    Box(Modifier.halo(a.store.color(), isActive)) { AccountAvatar(a, 50) }
                     if (done == mine.size) Box(Modifier.size(20.dp).align(Alignment.TopEnd).clip(CircleShape).background(Palette.Accent), contentAlignment = Alignment.Center) { Icon(Icons.Default.Check, null, tint = Color(0xFF07210F), modifier = Modifier.size(14.dp)) }
                 }
                 Text(a.title(), style = MaterialTheme.typography.labelMedium, fontWeight = if (isActive) FontWeight.Bold else FontWeight.Normal, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -285,9 +286,11 @@ private fun AccountRail(ui: ClaimUi) {
 @Composable
 private fun CurrentJob(job: Job, ui: ClaimUi) {
     val (a, g) = job
-    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(26.dp)).background(MaterialTheme.colorScheme.surface)) {
+    // Slow camera push on the artwork while it is being claimed.
+    val zoom by rememberInfiniteTransition(label = "z").animateFloat(initialValue = 1f, targetValue = 1.12f, animationSpec = infiniteRepeatable(tween(7000), RepeatMode.Reverse), label = "zoom")
+    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(26.dp)).background(MaterialTheme.colorScheme.surface).aurora(g.store.color(), Palette.Accent2)) {
         Box {
-            GameImage(g, Modifier.fillMaxWidth().aspectRatio(2.14f))
+            Box(Modifier.fillMaxWidth().aspectRatio(2.14f).clip(RoundedCornerShape(topStart = 26.dp, topEnd = 26.dp))) { GameImage(g, Modifier.fillMaxSize().graphicsLayer { scaleX = zoom; scaleY = zoom }) }
             Box(Modifier.matchParentSize().background(Brush.verticalGradient(0.5f to Color.Transparent, 1f to MaterialTheme.colorScheme.surface)))
             Row(Modifier.align(Alignment.TopStart).padding(12.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) { SolidPill(g.store.label(), g.store.color()); if (g.isDlc) SolidPill(stringResource(R.string.addon), Palette.Warn) }
         }
@@ -372,7 +375,8 @@ private fun AccountGroup(a: Account, ui: ClaimUi, expandAll: Boolean = false) {
 @Composable
 fun ClaimSummary(ui: ClaimUi, onDone: () -> Unit) {
     val ok = ui.results.values.count { it == ClaimStatus.CLAIMED || it == ClaimStatus.ALREADY_OWNED }
-    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(vertical = 16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+    Box(Modifier.fillMaxSize()) {
+    LazyColumn(Modifier.fillMaxSize().aurora(), contentPadding = PaddingValues(vertical = 16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
         item {
             Column(Modifier.fillMaxWidth().padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Box(Modifier.size(76.dp).clip(CircleShape).background(Palette.Accent.copy(alpha = .16f)), contentAlignment = Alignment.Center) { Icon(Icons.Default.Check, null, tint = Palette.Accent, modifier = Modifier.size(40.dp)) }
@@ -383,6 +387,8 @@ fun ClaimSummary(ui: ClaimUi, onDone: () -> Unit) {
         }
         items(ui.accounts, key = { it.id }) { a -> AccountGroup(a, ui, expandAll = true) }
         item { Button(onDone, Modifier.fillMaxWidth().padding(horizontal = 16.dp)) { Text(stringResource(R.string.done)) } }
+    }
+    if (ok > 0) Confetti(Modifier.fillMaxSize())
     }
 }
 

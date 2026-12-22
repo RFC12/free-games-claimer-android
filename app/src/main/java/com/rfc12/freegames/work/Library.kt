@@ -29,6 +29,28 @@ object Library {
         return changed
     }
 
+    /** Accounts shown as signed out: most only need their pass renewed, so try that before asking the user. */
+    suspend fun reconnect(repo: Repo, engine: ClaimEngine, everyMs: Long = 30 * 60_000L): Boolean {
+        var back = false
+        val now = System.currentTimeMillis()
+        for (a in repo.current().accountList.filter { !it.connected && now - it.checkedAt > everyMs }) {
+            val r = withWeb(engine, a) { engine.checkAccount(it, a) }
+            repo.editAccount(a.id) { it.copy(connected = r.connected, checkedAt = now, displayName = r.displayName, avatarUrl = r.avatarUrl, country = if (it.countryManual) it.country else r.country) }
+            back = back || r.connected
+        }
+        return back
+    }
+
+    /** Follows the connection's country unless the user picked a region. True when it changed. */
+    suspend fun updateRegion(repo: Repo, context: android.content.Context): Boolean {
+        val s = repo.current().settings
+        if (!s.countryAuto) return false
+        val c = com.rfc12.freegames.data.Region.detect(context) ?: return false
+        if (c == s.country) return false
+        repo.update { it.copy(settings = it.settings.copy(country = c)) }
+        return true
+    }
+
     /** Marks as claimed what each account already owns. Steam answers with the whole library in one request. */
     suspend fun sync(repo: Repo, engine: ClaimEngine) {
         val s = repo.current()
@@ -39,18 +61,18 @@ object Library {
                 val quick = if (a.store == Store.STEAM) engine.steamOwned(web, mine) else null
                 for (g in mine) {
                     val state = if (quick != null && !g.key.startsWith("STEAM:bundle:")) (if (g.key in quick) "OWNED" else "NOT_OWNED") else engine.checkOwned(web, g)
-                    if (!apply(repo, a, g, state)) break
+                    if (!apply(repo, engine, web, a, g, state)) break
                 }
             }
         }
     }
 
-    private suspend fun apply(repo: Repo, a: Account, g: FreeGame, state: String): Boolean {
+    private suspend fun apply(repo: Repo, engine: ClaimEngine, web: android.webkit.WebView, a: Account, g: FreeGame, state: String): Boolean {
         val done = Repo.isDone(repo.current(), a, g)
         when (state) {
             "OWNED" -> if (!done) repo.record(a, g, ClaimStatus.CLAIMED, "library")
             "NOT_OWNED", "PAID" -> if (done) repo.update { st -> st.copy(records = st.records - recordKey(a.id, g.key)) }
-            "LOGIN" -> { repo.editAccount(a.id) { it.copy(connected = false) }; return false }
+            "LOGIN" -> { if (engine.restoreSession(web, a.store, a.profile)) return true; repo.editAccount(a.id) { it.copy(connected = false) }; return false }
         }
         return true
     }

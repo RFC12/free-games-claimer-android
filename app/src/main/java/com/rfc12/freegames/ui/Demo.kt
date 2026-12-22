@@ -40,6 +40,7 @@ fun Demo(which: String) {
                     .let { ClaimTopBar(it, {}, {}); ClaimProgress(it, Modifier.fillMaxSize()) {} }
                 "end" -> ClaimUi(jobs, null, jobs.associate { it.id() to if (it.second.key.endsWith("3")) ClaimStatus.NEEDS_BASE else ClaimStatus.CLAIMED })
                     .let { ClaimTopBar(it, {}, null); ClaimSummary(it) {} }
+                "live" -> HomeContent(s, false, false, true, HomeActions(), com.rfc12.freegames.work.LiveClaim("s2", g[3].key, "ADDING", 1, 5))
                 else -> HomeContent(s, false, false, false, HomeActions())
             }
         }

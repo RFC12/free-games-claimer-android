@@ -1,5 +1,15 @@
 # Changelog
 
+## v0.9.0 — 2026-12-22
+- **Todo se actualiza solo**: juegos, región, sesiones y versión, sin tocar el botón de recargar.
+- **Región automática** según tu conexión, preguntada a la propia Steam. Puedes fijarla a mano en Ajustes.
+- **Inicio de sesión sin botón «Listo»**: la app detecta que entraste, carga tus juegos y empieza a reclamar.
+- **Sesiones que no se caen**: cuando el pase temporal de Steam o Epic caduca, la app lo renueva en vez de darte por desconectado.
+- **Reclamo automático inmediato** en cuanto aparece algo pendiente, con una tarjeta en vivo que muestra el juego, la cuenta y el paso.
+- **Actualizaciones inteligentes**: la versión nueva se descarga sola, avisa dentro de la app y se instala cuando no la estás usando.
+- **Ventana de configuración** al abrir si falta activar algo, con «Ver después» y «No mostrar más».
+- Efectos nuevos: luces en movimiento, brillos, entradas animadas, halo en la cuenta activa y confeti al terminar.
+
 ## v0.8.1 — 2026-12-22
 - Créditos actualizados.
 

@@ -44,7 +44,6 @@ object Scheduler {
 
     private fun constraints(s: Settings) = Constraints.Builder()
         .setRequiredNetworkType(if (s.wifiOnly) NetworkType.UNMETERED else NetworkType.CONNECTED)
-        .setRequiresBatteryNotLow(true)
         .build()
 
     /** Low power: one short job every few hours, only with network and enough battery. */
@@ -78,6 +77,13 @@ object Scheduler {
         val req = OneTimeWorkRequestBuilder<CheckWorker>().setInitialDelay(1, TimeUnit.MINUTES)
             .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build()).build()
         WorkManager.getInstance(context).enqueueUniqueWork("fgc_more", ExistingWorkPolicy.APPEND_OR_REPLACE, req)
+    }
+
+    /** Claims what is pending right now; does nothing when a run is already in progress. */
+    fun claimNow(context: Context) {
+        val req = OneTimeWorkRequestBuilder<CheckWorker>()
+            .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build()).build()
+        WorkManager.getInstance(context).enqueueUniqueWork(NOW, ExistingWorkPolicy.KEEP, req)
     }
 
     fun runNow(context: Context) {
@@ -122,7 +128,11 @@ object Notify {
 object ClaimLock {
     val mutex = kotlinx.coroutines.sync.Mutex()
     @Volatile var screenActive = false
+    /** Automatic claim in progress, for the home screen. */
+    val live = kotlinx.coroutines.flow.MutableStateFlow<LiveClaim?>(null)
 }
+
+data class LiveClaim(val accountId: String, val gameKey: String, val token: String, val done: Int, val total: Int)
 
 /** Background job: finds new free games for each account's country, notifies and claims them. */
 class CheckWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx, params) {
@@ -133,9 +143,12 @@ class CheckWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx,
         if (Lang.code.isBlank()) Lang.code = repo.current().settings.language
         val c = Lang.localized(applicationContext)
         val engine = ClaimEngine(applicationContext)
-        if (repo.current().settings.autoClaim) runCatching { Library.completeAccounts(repo, engine) }
+        runCatching { Library.updateRegion(repo, applicationContext) }
+        if (repo.current().settings.autoClaim) { runCatching { Library.reconnect(repo, engine) }; runCatching { Library.completeAccounts(repo, engine) } }
         val before = repo.current()
-        val res = Sources.fetchAll(Repo.countries(before))
+        // The app may have just read the stores: use that instead of asking again.
+        val recent = started - before.lastCheck < 3 * 60_000L && before.lastErrors.isEmpty()
+        val res = if (recent) Sources.FetchResult(before.games, emptySet()) else Sources.fetchAll(Repo.countries(before))
         if (res.games.isEmpty() && res.failedStores.isNotEmpty()) {
             repo.update { it.copy(lastErrors = res.failedStores) }
             return Result.retry()
@@ -152,10 +165,11 @@ class CheckWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx,
         }
         var claimed = 0
         if (after.settings.autoClaim && !ClaimLock.screenActive && ClaimLock.mutex.tryLock()) {
-            try { claimed = autoClaim(repo, engine, c) } finally { ClaimLock.mutex.unlock() }
+            try { claimed = autoClaim(repo, engine, c) } finally { ClaimLock.live.value = null; ClaimLock.mutex.unlock() }
         }
         val end = repo.update { it.copy(lastBackground = System.currentTimeMillis(), lastBackgroundClaimed = claimed) }
         Scheduler.atNextGiveaway(applicationContext, end)
+        if (end.settings.checkUpdates) runCatching { com.rfc12.freegames.data.AppUpdater.autoUpdate(applicationContext) }
         return Result.success()
     }
 
@@ -168,17 +182,19 @@ class CheckWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx,
             else setForeground(ForegroundInfo(20, Notify.progress(c)))
         }
         val claimed = mutableListOf<String>(); val needUser = mutableListOf<String>()
-        var outOfTime = false
+        var outOfTime = false; var index = 0
         // One WebView per account: each uses that account's isolated profile.
         for ((account, games) in targets.groupBy({ it.first }, { it.second })) {
             if (outOfTime) break
             val web = withContext(Dispatchers.Main) { engine.newWebView(account.profile) }
             try {
                 for (g in games) {
+                    if (ClaimLock.screenActive) return claimed.size
                     if (System.currentTimeMillis() - started > 7 * 60_000L) { outOfTime = true; break }
                     val previous = s.records[recordKey(account.id, g.key)]?.status
                     repo.record(account, g, ClaimStatus.CLAIMING)
-                    val out = engine.claimWithBase(web, g, adult = s.settings.isAdult(), birthDate = s.settings.birthDate, profile = account.profile)
+                    val out = engine.claimWithBase(web, g, adult = s.settings.isAdult(), birthDate = s.settings.birthDate, profile = account.profile) { tok -> ClaimLock.live.value = LiveClaim(account.id, g.key, tok, index, targets.size) }
+                    index++
                     repo.record(account, g, out.status, out.detail)
                     val label = "${g.title} (${account.title()})"
                     when (out.status) {

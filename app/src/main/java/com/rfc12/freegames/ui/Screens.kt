@@ -1,12 +1,9 @@
 package com.rfc12.freegames.ui
 
-import android.Manifest
 import android.content.Intent
 import android.net.Uri
 import android.os.Build
 import android.webkit.WebView
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -83,6 +80,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavController
 import androidx.navigation.compose.NavHost
@@ -182,14 +180,12 @@ fun AppRoot(openClaim: MutableState<Boolean>, vm: AppViewModel = viewModel()) {
     val nav = rememberNavController()
     val entry by nav.currentBackStackEntryAsState()
     val route = entry?.destination?.route
-    val perm = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
-    LaunchedEffect(Unit) {
-        if (Build.VERSION.SDK_INT >= 33) perm.launch(Manifest.permission.POST_NOTIFICATIONS)
-        if (System.currentTimeMillis() - vm.repo.current().lastCheck > 30 * 60_000) vm.refresh()
-        vm.checkForUpdates(false)
-    }
+    // Everything refreshes by itself while the app is open.
+    val owner = androidx.lifecycle.compose.LocalLifecycleOwner.current
+    LaunchedEffect(owner) { owner.repeatOnLifecycle(androidx.lifecycle.Lifecycle.State.RESUMED) { while (true) { runCatching { vm.tick() }.onFailure { if (it is kotlinx.coroutines.CancellationException) throw it }; kotlinx.coroutines.delay(60_000) } } }
     LaunchedEffect(openClaim.value) { if (openClaim.value) { openClaim.value = false; nav.navigate("claim") } }
     UpdateDialog(vm)
+    if (route == R2.HOME && !openClaim.value) SetupDialog(vm)
 
     val tabs = listOf(Triple(R2.HOME, R.string.tab_launcher, Icons.Default.Home), Triple(R2.HISTORY, R.string.tab_history, Icons.Default.History), Triple(R2.SETTINGS, R.string.tab_settings, Icons.Default.Settings))
     Scaffold(containerColor = MaterialTheme.colorScheme.background, bottomBar = {
@@ -199,12 +195,15 @@ fun AppRoot(openClaim: MutableState<Boolean>, vm: AppViewModel = viewModel()) {
             }
         }
     }) { pad ->
-        NavHost(nav, R2.HOME, Modifier.padding(pad).consumeWindowInsets(pad)) {
+        Column(Modifier.padding(pad).consumeWindowInsets(pad)) {
+        UpdateBanner()
+        NavHost(nav, R2.HOME, Modifier.weight(1f)) {
             composable(R2.HOME) { Launcher(nav, vm) }
             composable(R2.HISTORY) { HistoryScreen(vm) }
             composable(R2.SETTINGS) { SettingsScreen(vm) }
             composable(R2.CLAIM, arguments = listOf(androidx.navigation.navArgument("key") { type = androidx.navigation.NavType.StringType; nullable = true; defaultValue = null })) { ClaimScreen(nav, vm, it.arguments?.getString("key")) }
             composable(R2.LOGIN, arguments = listOf(androidx.navigation.navArgument("id") { type = androidx.navigation.NavType.StringType; nullable = true; defaultValue = null })) { LoginScreen(nav, vm, Store.valueOf(it.arguments?.getString("store") ?: "EPIC"), it.arguments?.getString("id")) }
+        }
         }
     }
 }
@@ -237,24 +236,38 @@ fun LoginScreen(nav: NavController, vm: AppViewModel, store: Store, accountId: S
     var failed by remember { mutableStateOf(false) }
     var confirmOut by remember { mutableStateOf(false) }
     DisposableEffect(Unit) { onDispose { web?.destroy() } }
+    val wasIn = remember { existing && account.connected }
+    fun check(w: WebView) {
+        if (checking) return
+        checking = true; failed = false
+        scope.launch {
+            val checked = engine.checkAccount(w, account)
+            checking = false
+            if (checked.connected) { vm.signedIn(checked); nav.popBackStack() } else failed = true
+        }
+    }
+    // Finishes by itself as soon as the store shows a signed-in page.
+    LaunchedEffect(web, checking) {
+        val w = web ?: return@LaunchedEffect
+        if (wasIn || checking) return@LaunchedEffect
+        while (true) { kotlinx.coroutines.delay(1200); if (engine.looksSignedIn(w, store)) { check(w); return@LaunchedEffect } }
+    }
     Column(Modifier.fillMaxSize()) {
         Row(Modifier.fillMaxWidth().padding(6.dp), verticalAlignment = Alignment.CenterVertically) {
             IconButton({ nav.popBackStack() }) { Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.back)) }
             StoreBadge(store, 32); Spacer(Modifier.width(8.dp))
             Text(if (existing) account.title() else stringResource(R.string.new_account_x, store.label()), Modifier.weight(1f), style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
             if (existing) TextButton({ confirmOut = true }) { Text(stringResource(R.string.remove), color = Palette.Error) }
-            Button(enabled = !checking, onClick = {
-                val w = web ?: return@Button
-                checking = true; failed = false
-                scope.launch {
-                    val checked = engine.checkAccount(w, account)
-                    checking = false
-                    if (checked.connected || existing) { vm.setAccount(checked); nav.popBackStack() } else failed = true
-                }
-            }) { Text(stringResource(if (checking) R.string.checking else R.string.done)) }
+            if (checking) CircularProgressIndicator(Modifier.padding(horizontal = 14.dp).size(22.dp), strokeWidth = 2.5.dp)
         }
-        Text(stringResource(if (failed) R.string.login_not_detected else R.string.login_hint), style = MaterialTheme.typography.bodySmall, color = if (failed) Palette.Warn else MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = 14.dp))
+        Text(stringResource(if (checking) R.string.login_checking else if (failed) R.string.login_not_detected else R.string.login_hint), style = MaterialTheme.typography.bodySmall, color = if (failed) Palette.Warn else MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = 14.dp))
+        Box(Modifier.fillMaxSize()) {
         AndroidView(factory = { c -> WebView(c).also { ClaimEngine.configure(it, account.profile); it.webViewClient = android.webkit.WebViewClient(); it.loadUrl(if (existing) store.accountUrl else store.loginUrl); web = it } }, modifier = Modifier.fillMaxSize().padding(top = 6.dp))
+        if (checking) Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).aurora(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+            Box(Modifier.halo(store.color(), true)) { StoreBadge(store, 72) }
+            Spacer(Modifier.height(28.dp)); Text(stringResource(R.string.login_checking), style = MaterialTheme.typography.titleMedium)
+        }
+        }
     }
     if (confirmOut) AlertDialog(onDismissRequest = { confirmOut = false }, title = { Text(stringResource(R.string.remove)) }, text = { Text(stringResource(R.string.sign_out_body, account.title())) },
         confirmButton = { TextButton({ vm.removeAccount(account); confirmOut = false; nav.popBackStack() }) { Text(stringResource(R.string.remove), color = Palette.Error) } },
@@ -350,8 +363,9 @@ fun SettingsScreen(vm: AppViewModel) {
         }
         Group(stringResource(R.string.region)) {
             Text(stringResource(R.string.region_sub), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            FilterChip(st.countryAuto, { vm.autoRegion() }, label = { Text(stringResource(R.string.auto) + if (st.countryAuto) " · " + com.rfc12.freegames.data.flagOf(st.country) + " " + com.rfc12.freegames.data.countryName(st.country) else "") })
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                (COUNTRIES + st.country).distinct().forEach { c -> FilterChip(st.country == c, { vm.settings { it.copy(country = c) }; vm.refresh() }, label = { Text(com.rfc12.freegames.data.flagOf(c) + " " + c) }) }
+                (COUNTRIES + st.country).distinct().forEach { c -> FilterChip(!st.countryAuto && st.country == c, { vm.settings { it.copy(country = c, countryAuto = false) }; vm.refresh() }, label = { Text(com.rfc12.freegames.data.flagOf(c) + " " + c) }) }
             }
         }
         Group(stringResource(R.string.updates)) {

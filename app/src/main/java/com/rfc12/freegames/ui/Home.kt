@@ -110,6 +110,7 @@ fun Launcher(nav: NavController, vm: AppViewModel) {
     val s by vm.state.collectAsStateWithLifecycle()
     val refreshing by vm.refreshing.collectAsStateWithLifecycle()
     val syncing by vm.syncing.collectAsStateWithLifecycle()
+    val live by com.rfc12.freegames.work.ClaimLock.live.collectAsStateWithLifecycle()
     LaunchedEffect(s.games.size, s.accountList.count { it.connected }) { if (s.games.isNotEmpty() && s.accountList.any { it.connected }) vm.syncLibraries(auto = true) }
     val context = LocalContext.current
     var pickFor by remember { mutableStateOf<FreeGame?>(null) }
@@ -127,13 +128,13 @@ fun Launcher(nav: NavController, vm: AppViewModel) {
         open = { Browsers.open(context, it.pageUrl, s.settings.browserPackage) },
         openWith = { pickFor = it },
         allowBackground = { Background.askUnrestricted(context) },
-    ))
+    ), live)
     pickFor?.let { g -> BrowserPicker(onDismiss = { pickFor = null }) { pkg -> Browsers.open(context, g.pageUrl, pkg); pickFor = null } }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun HomeContent(s: State, refreshing: Boolean, syncing: Boolean, unrestricted: Boolean, act: HomeActions) {
+fun HomeContent(s: State, refreshing: Boolean, syncing: Boolean, unrestricted: Boolean, act: HomeActions, live: com.rfc12.freegames.work.LiveClaim? = null) {
     var filter by rememberSaveable { mutableStateOf("ALL") }
     var langOpen by remember { mutableStateOf(false) }
     var adding by remember { mutableStateOf(false) }
@@ -170,7 +171,8 @@ fun HomeContent(s: State, refreshing: Boolean, syncing: Boolean, unrestricted: B
                 }
             }
         }
-        item(key = "summary") { Summary(s, pending.size, connected.isNotEmpty(), upcoming.firstOrNull { (it.startsAt ?: 0) > System.currentTimeMillis() }, unrestricted, onAdd = { adding = true }, act) }
+        if (live != null) item(key = "live") { Box(Modifier.animateItem()) { LiveCard(live, s.accountList.firstOrNull { it.id == live.accountId }, s.games.firstOrNull { it.key == live.gameKey }) } }
+        item(key = "summary") { Summary(s, pending.size, connected.isNotEmpty(), upcoming.firstOrNull { (it.startsAt ?: 0) > System.currentTimeMillis() }, unrestricted, onAdd = { adding = true }, act, busy = live != null) }
 
         item(key = "accounts") {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -207,10 +209,10 @@ fun HomeContent(s: State, refreshing: Boolean, syncing: Boolean, unrestricted: B
                 }
             }
         }
-        items(shown, key = { it.key }) { g ->
+        items(shown.withIndex().toList(), key = { it.value.key }) { (order, g) ->
             val accs = connected.filter { it.store == g.store && g.availableIn(Repo.countryOf(s, it)) }
             GameCard(g, accs.map { it to (s.records[recordKey(it.id, g.key)]?.status ?: ClaimStatus.NEW) },
-                onClaim = if (accs.any { !Repo.isDone(s, it, g) }) ({ act.claim(g.key) }) else null, onOpen = { act.open(g) }, onPick = { act.openWith(g) })
+                onClaim = if (accs.any { !Repo.isDone(s, it, g) }) ({ act.claim(g.key) }) else null, onOpen = { act.open(g) }, onPick = { act.openWith(g) }, modifier = Modifier.animateItem().enter(order))
         }
         if (upcoming.isNotEmpty()) {
             item(key = "up") { Text(stringResource(R.string.upcoming), Modifier.padding(top = 6.dp), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold) }
@@ -244,11 +246,11 @@ fun HomeContent(s: State, refreshing: Boolean, syncing: Boolean, unrestricted: B
 
 /** What is waiting, one button for all of it, and whether it also works with the app closed. */
 @Composable
-private fun Summary(s: State, pending: Int, hasAccounts: Boolean, next: FreeGame?, unrestricted: Boolean, onAdd: () -> Unit, act: HomeActions) {
+private fun Summary(s: State, pending: Int, hasAccounts: Boolean, next: FreeGame?, unrestricted: Boolean, onAdd: () -> Unit, act: HomeActions, busy: Boolean) {
     val shape = RoundedCornerShape(26.dp)
-    Column(Modifier.fillMaxWidth().clip(shape).background(Brush.linearGradient(listOf(Color(0xFF173B2B), Color(0xFF14283C)))).border(1.dp, Color.White.copy(alpha = .06f), shape).padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    Column(Modifier.fillMaxWidth().clip(shape).background(Brush.linearGradient(listOf(Color(0xFF12291F), Color(0xFF101D30)))).aurora().border(1.dp, Color.White.copy(alpha = .06f), shape).padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            if (pending > 0) { Text("$pending", fontSize = 46.sp, fontWeight = FontWeight.Black, color = Palette.Accent); Spacer(Modifier.width(14.dp)) }
+            if (pending > 0) { Text("${androidx.compose.animation.core.animateIntAsState(pending, androidx.compose.animation.core.tween(900), label = "n").value}", fontSize = 46.sp, fontWeight = FontWeight.Black, color = Palette.Accent); Spacer(Modifier.width(14.dp)) }
             Column(Modifier.weight(1f)) {
                 Text(when { !hasAccounts -> stringResource(R.string.start_title); pending > 0 -> stringResource(R.string.waiting_title); else -> stringResource(R.string.all_done_title) }, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
                 val sub = when {
@@ -259,8 +261,8 @@ private fun Summary(s: State, pending: Int, hasAccounts: Boolean, next: FreeGame
                 if (sub != null) Text(sub, style = MaterialTheme.typography.bodyMedium, color = Color.White.copy(alpha = .75f))
             }
         }
-        if (!hasAccounts) Button(onAdd, Modifier.fillMaxWidth()) { Text(stringResource(R.string.add_account)) }
-        else if (pending > 0) Button({ act.claim(null) }, Modifier.fillMaxWidth()) { Text(stringResource(R.string.claim_everything), fontWeight = FontWeight.Bold) }
+        if (!hasAccounts) Button(onAdd, Modifier.fillMaxWidth().clip(CircleShape).sheen()) { Text(stringResource(R.string.add_account)) }
+        else if (pending > 0 && !busy) Button({ act.claim(null) }, Modifier.fillMaxWidth().clip(CircleShape).sheen()) { Text(stringResource(R.string.claim_everything), fontWeight = FontWeight.Bold) }
         val on = s.settings.autoCheck && s.settings.autoClaim
         Row(verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.size(8.dp).clip(CircleShape).background(if (!on) Palette.Muted else if (unrestricted) Palette.Accent else Palette.Warn))
@@ -340,9 +342,9 @@ private fun ClaimStatus.mark(): Mark = when (this) {
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun GameCard(g: FreeGame, statuses: List<Pair<Account, ClaimStatus>>, onClaim: (() -> Unit)?, onOpen: () -> Unit, onPick: () -> Unit) {
+fun GameCard(g: FreeGame, statuses: List<Pair<Account, ClaimStatus>>, onClaim: (() -> Unit)?, onOpen: () -> Unit, onPick: () -> Unit, modifier: Modifier = Modifier) {
     var menu by remember { mutableStateOf(false) }
-    Card(colors = CardDefaults.cardColors(MaterialTheme.colorScheme.surface), shape = RoundedCornerShape(24.dp)) {
+    Card(modifier, colors = CardDefaults.cardColors(MaterialTheme.colorScheme.surface), shape = RoundedCornerShape(24.dp)) {
         Box {
             GameImage(g, Modifier.fillMaxWidth().aspectRatio(2.14f))
             Box(Modifier.matchParentSize().background(Brush.verticalGradient(0.55f to Color.Transparent, 1f to MaterialTheme.colorScheme.surface)))
