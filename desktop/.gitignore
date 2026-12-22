@@ -4,3 +4,4 @@ src/scripts.json
 ui/strings.json
 ui/flags/
 ui/strings.demo.js
+ui/demo.html

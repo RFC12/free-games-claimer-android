@@ -25,7 +25,7 @@ fun Demo(which: String) {
         Account(Store.STEAM, true, "Segunda cuenta", now, "s2", "p2", country = "MX"),
     )
     fun game(st: Store, id: String, t: String, dlc: Boolean = false, base: String? = null, free: Boolean? = null) =
-        FreeGame("$st:$id", st, t, "https://x", "https://x", endsAt = now + 30 * 3_600_000L, isDlc = dlc, baseTitle = base, baseFree = free)
+        FreeGame("$st:$id", st, t, "https://x", "https://x", endsAt = now + 30 * 3_600_000L, isDlc = dlc, baseTitle = base, baseFree = free, basePrices = if (free == false) mapOf("CO" to "COL$ 83.999", "MX" to "Mex$ 389.99") else emptyMap(), baseDiscounts = if (free == false) mapOf("MX" to 20) else emptyMap())
     val g = listOf(game(Store.EPIC, "1", "Juego de demostración"), game(Store.STEAM, "2", "Paquete de inicio", true, "Barcos en línea", true),
         game(Store.STEAM, "3", "Traje clásico", true, "Aventura de pago", false), game(Store.STEAM, "4", "Carreras de prueba"))
     val up = game(Store.EPIC, "9", "Juego misterioso").copy(kind = GameKind.UPCOMING, startsAt = now + 20 * 3_600_000L)

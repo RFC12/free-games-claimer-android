@@ -51,6 +51,10 @@ data class FreeGame(
     val baseUrl: String? = null,
     /** True when the base game costs nothing right now (so the app can add it first); null when unknown. */
     val baseFree: Boolean? = null,
+    val baseImage: String? = null,
+    /** Price of a paid base game by store country, already formatted by the store ("COL$ 83.999"), and its discount. */
+    val basePrices: Map<String, String> = emptyMap(),
+    val baseDiscounts: Map<String, Int> = emptyMap(),
     /** Store countries where this offer was seen. Empty = everywhere (data saved by older versions). */
     val countries: Set<String> = emptySet(),
 ) {

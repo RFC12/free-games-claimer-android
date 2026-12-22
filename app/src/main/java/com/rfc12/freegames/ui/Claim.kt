@@ -38,6 +38,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.PriorityHigh
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
@@ -188,7 +189,7 @@ fun ClaimScreen(nav: NavController, vm: AppViewModel, key: String?) {
         if (!ready) return@Column
         if (current == null) {
             LaunchedEffect(Unit) { if (all.isNotEmpty()) vm.syncLibraries() }
-            ClaimSummary(ui) { nav.popBackStack() }
+            ClaimSummary(ui, country = { Repo.countryOf(s, it) }, onOpen = { com.rfc12.freegames.data.Browsers.open(context, it, s.settings.browserPackage) }) { nav.popBackStack() }
             return@Column
         }
         val (a, g) = current
@@ -341,7 +342,7 @@ private fun CompactJob(ui: ClaimUi) {
 
 /** One account with all its games; accounts that are finished shrink to a single line. */
 @Composable
-private fun AccountGroup(a: Account, ui: ClaimUi, expandAll: Boolean = false) {
+private fun AccountGroup(a: Account, ui: ClaimUi, expandAll: Boolean = false, country: String = a.country, onOpen: (String) -> Unit = {}) {
     val mine = ui.jobs.filter { it.first.id == a.id }
     val done = mine.count { it.id() in ui.results }
     val folded = !expandAll && done == mine.size && ui.accounts.size > 1
@@ -352,7 +353,8 @@ private fun AccountGroup(a: Account, ui: ClaimUi, expandAll: Boolean = false) {
                 Text(a.title(), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text(a.store.label(), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
-            Text("$done/${mine.size}", style = MaterialTheme.typography.labelLarge, color = if (done == mine.size) Palette.Accent else MaterialTheme.colorScheme.onSurfaceVariant)
+            val got = mine.count { ui.results[it.id()].let { r -> r == ClaimStatus.CLAIMED || r == ClaimStatus.ALREADY_OWNED } }
+            Text("${if (expandAll) got else done}/${mine.size}", style = MaterialTheme.typography.labelLarge, color = if ((if (expandAll) got else done) == mine.size) Palette.Accent else MaterialTheme.colorScheme.onSurfaceVariant)
         }
         if (!folded) mine.forEach { j ->
             val st = ui.results[j.id()]
@@ -368,24 +370,26 @@ private fun AccountGroup(a: Account, ui: ClaimUi, expandAll: Boolean = false) {
                     else -> Pill(stringResource(R.string.queued), Palette.Muted)
                 }
             }
+            if (st == ClaimStatus.NEEDS_BASE && j.second.baseFree == false) PaidBase(j.second, listOf(country)) { j.second.baseUrl?.let(onOpen) }
         }
     }
 }
 
 @Composable
-fun ClaimSummary(ui: ClaimUi, onDone: () -> Unit) {
+fun ClaimSummary(ui: ClaimUi, country: (Account) -> String = { it.country }, onOpen: (String) -> Unit = {}, onDone: () -> Unit) {
     val ok = ui.results.values.count { it == ClaimStatus.CLAIMED || it == ClaimStatus.ALREADY_OWNED }
     Box(Modifier.fillMaxSize()) {
     LazyColumn(Modifier.fillMaxSize().aurora(), contentPadding = PaddingValues(vertical = 16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
         item {
             Column(Modifier.fillMaxWidth().padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Box(Modifier.size(76.dp).clip(CircleShape).background(Palette.Accent.copy(alpha = .16f)), contentAlignment = Alignment.Center) { Icon(Icons.Default.Check, null, tint = Palette.Accent, modifier = Modifier.size(40.dp)) }
-                Text(if (ui.jobs.isEmpty()) stringResource(R.string.nothing_to_claim) else pluralStringResource(R.plurals.in_library, ok, ok), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+                val tone = if (ok > 0 || ui.jobs.isEmpty()) Palette.Accent else Palette.Warn
+                Box(Modifier.size(76.dp).clip(CircleShape).background(tone.copy(alpha = .16f)), contentAlignment = Alignment.Center) { Icon(if (tone == Palette.Accent) Icons.Default.Check else Icons.Default.PriorityHigh, null, tint = tone, modifier = Modifier.size(40.dp)) }
+                Text(if (ui.jobs.isEmpty()) stringResource(R.string.nothing_to_claim) else if (ok == 0) stringResource(R.string.nothing_added) else pluralStringResource(R.plurals.in_library, ok, ok), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
                 val left = ui.jobs.size - ok
                 if (left > 0) Text(pluralStringResource(R.plurals.not_claimed, left, left), color = Palette.Warn, style = MaterialTheme.typography.bodyMedium)
             }
         }
-        items(ui.accounts, key = { it.id }) { a -> AccountGroup(a, ui, expandAll = true) }
+        items(ui.accounts, key = { it.id }) { a -> AccountGroup(a, ui, expandAll = true, country = country(a), onOpen = onOpen) }
         item { Button(onDone, Modifier.fillMaxWidth().padding(horizontal = 16.dp)) { Text(stringResource(R.string.done)) } }
     }
     if (ok > 0) Confetti(Modifier.fillMaxSize())

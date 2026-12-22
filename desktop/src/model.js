@@ -16,8 +16,8 @@ const LANGS = [
 const HOUR = 3600e3, RETRY = 20 * HOUR;
 
 const defaults = () => ({
-  settings: { stores: ['EPIC', 'STEAM', 'GOG'], autoClaim: true, intervalHours: 6, notify: true, includeDlc: true, birthDate: '', country: 'US', language: '', autostart: true },
-  games: [], seen: [], records: {}, history: [], accounts: [], lastCheck: 0, lastErrors: [], lastBackground: 0, lastBackgroundClaimed: 0,
+  settings: { stores: ['EPIC', 'STEAM', 'GOG'], autoClaim: true, intervalHours: 6, notify: true, includeDlc: true, birthDate: '', country: 'US', countryAuto: true, language: '', autostart: true, autoUpdate: true, setupNever: false },
+  setupDone: false, quietStart: false, games: [], seen: [], records: {}, history: [], accounts: [], lastCheck: 0, lastErrors: [], lastBackground: 0, lastBackgroundClaimed: 0,
 });
 
 const lang = s => LANGS.find(l => l.code === s.settings.language) || LANGS[1];

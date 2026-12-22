@@ -4,11 +4,15 @@ const { app, session } = require('electron'), A = require('node:assert/strict');
 const E = require('../src/engine'), M = require('../src/model');
 const html = (b, code = 200) => new Response(b, { status: code, headers: { 'content-type': 'text/html; charset=utf-8' } });
 const posts = [];
+let pass = true; // Steam's short-lived pass
 let owned = { rgOwnedApps: [1], rgOwnedPackages: [] }, epicOwned = false, total = '0,00';
 
 function shop(req) {
   const u = new URL(req.url), p = u.pathname;
+  if (u.host === 'login.steampowered.com') { pass = true; return Response.redirect(u.searchParams.get('redir'), 302); }
   if (u.host === 'store.steampowered.com') {
+    if (!pass && p.startsWith('/account')) return Response.redirect('https://store.steampowered.com/login/?redir=account', 302);
+    if (p.startsWith('/login')) return html('<p>Sign in</p>');
     if (p.startsWith('/dynamicstore/userdata')) return Response.json(owned);
     if (p.startsWith('/freelicense/addfreelicense/')) { const id = p.split('/').pop(); posts.push(id); if (id === '500') owned.rgOwnedApps.push(50); if (id === '900' && owned.rgOwnedApps.includes(50)) owned.rgOwnedApps.push(9); return html('{}'); }
     if (p.startsWith('/app/50')) return html(`<a href="javascript:AddFreeLicense( 500, 'Base' )">Add</a>`);
@@ -28,6 +32,12 @@ app.whenReady().then(async () => {
     for (const a of [st, ep]) session.fromPartition('persist:' + a.id).protocol.handle('https', shop);
     const dlc = { key: 'STEAM:app:9', store: 'STEAM', title: 'DLC', pageUrl: 'https://store.steampowered.com/app/9/', claimUrl: 'https://store.steampowered.com/app/9/', baseId: '50', baseFree: true, isDlc: true };
     const acc = await E.checkAccount(st); A.deepEqual([acc.connected, acc.name, acc.country], [true, 'Hades', 'CO']);
+    // Expired pass: signed out without a refresh cookie, renewed by itself with one.
+    pass = false; A.equal((await E.checkAccount(st)).connected, false);
+    const ck = session.fromPartition('persist:' + st.id).cookies;
+    await ck.set({ url: 'https://login.steampowered.com', name: 'steamRefresh_steam', value: 'x', secure: true });
+    A.equal((await E.checkAccount(st)).connected, true);
+    A.ok((await ck.get({ name: 'steamRefresh_steam' }))[0].expirationDate > Date.now() / 1000, 'sign-in survives closing the app');
     let w = E.openWindow(st), seen = [];
     A.deepEqual(await E.claimWithBase(w, state, st, dlc, ctx(seen)), { status: 'CLAIMED', detail: 'with_base' });
     A.deepEqual(posts, ['500', '900']); A.ok(seen.includes('BASE'));

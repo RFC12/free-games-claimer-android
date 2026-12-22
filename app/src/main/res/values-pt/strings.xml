@@ -200,6 +200,8 @@
     <string name="setup_on">Ativar</string>
     <string name="setup_later">Ver depois</string>
     <string name="setup_never">Não mostrar mais</string>
+    <string name="needs_game">Você precisa deste jogo</string>
+    <string name="nothing_added">Nada novo na sua biblioteca</string>
     <plurals name="new_free_games">
         <item quantity="one">%1$d novo jogo grátis</item>
         <item quantity="other">%1$d novos jogos grátis</item>

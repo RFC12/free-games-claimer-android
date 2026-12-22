@@ -212,7 +212,7 @@ fun HomeContent(s: State, refreshing: Boolean, syncing: Boolean, unrestricted: B
         items(shown.withIndex().toList(), key = { it.value.key }) { (order, g) ->
             val accs = connected.filter { it.store == g.store && g.availableIn(Repo.countryOf(s, it)) }
             GameCard(g, accs.map { it to (s.records[recordKey(it.id, g.key)]?.status ?: ClaimStatus.NEW) },
-                onClaim = if (accs.any { !Repo.isDone(s, it, g) }) ({ act.claim(g.key) }) else null, onOpen = { act.open(g) }, onPick = { act.openWith(g) }, modifier = Modifier.animateItem().enter(order))
+                onClaim = if (accs.any { !Repo.isDone(s, it, g) }) ({ act.claim(g.key) }) else null, onOpen = { act.open(g) }, onPick = { act.openWith(g) }, modifier = Modifier.animateItem().enter(order), onBase = { act.open(g.copy(pageUrl = g.baseUrl ?: g.pageUrl)) })
         }
         if (upcoming.isNotEmpty()) {
             item(key = "up") { Text(stringResource(R.string.upcoming), Modifier.padding(top = 6.dp), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold) }
@@ -342,7 +342,7 @@ private fun ClaimStatus.mark(): Mark = when (this) {
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun GameCard(g: FreeGame, statuses: List<Pair<Account, ClaimStatus>>, onClaim: (() -> Unit)?, onOpen: () -> Unit, onPick: () -> Unit, modifier: Modifier = Modifier) {
+fun GameCard(g: FreeGame, statuses: List<Pair<Account, ClaimStatus>>, onClaim: (() -> Unit)?, onOpen: () -> Unit, onPick: () -> Unit, modifier: Modifier = Modifier, onBase: () -> Unit = {}) {
     var menu by remember { mutableStateOf(false) }
     Card(modifier, colors = CardDefaults.cardColors(MaterialTheme.colorScheme.surface), shape = RoundedCornerShape(24.dp)) {
         Box {
@@ -362,7 +362,9 @@ fun GameCard(g: FreeGame, statuses: List<Pair<Account, ClaimStatus>>, onClaim: (
         Column(Modifier.padding(start = 16.dp, end = 16.dp, bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(g.title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
             timeLeft(g.endsAt)?.let { IconLine(Icons.Default.Schedule, it, MaterialTheme.colorScheme.onSurfaceVariant) }
-            if (g.baseTitle != null) IconLine(Icons.Default.Extension, stringResource(when (g.baseFree) { true -> R.string.base_free_x; false -> R.string.base_paid_x; null -> R.string.base_unknown_x }, g.baseTitle), if (g.baseFree == false) Palette.Warn else Palette.Accent2)
+            val lacking = statuses.filter { it.second != ClaimStatus.CLAIMED && it.second != ClaimStatus.ALREADY_OWNED }.map { it.first }
+            if (g.baseFree == false && g.baseTitle != null) { if (statuses.isEmpty() || lacking.isNotEmpty()) PaidBase(g, lacking.map { it.country }.filter { it.isNotBlank() }.distinct().ifEmpty { g.basePrices.keys.toList() }, onBase) }
+            else if (g.baseTitle != null) IconLine(Icons.Default.Extension, stringResource(when (g.baseFree) { true -> R.string.base_free_x; false -> R.string.base_paid_x; null -> R.string.base_unknown_x }, g.baseTitle), if (g.baseFree == false) Palette.Warn else Palette.Accent2)
             if (statuses.isNotEmpty()) FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 statuses.forEach { (a, st) ->
                     val m = st.mark()
@@ -375,6 +377,26 @@ fun GameCard(g: FreeGame, statuses: List<Pair<Account, ClaimStatus>>, onClaim: (
             }
             if (onClaim != null) Button(onClaim, Modifier.fillMaxWidth()) { Text(stringResource(R.string.claim), fontWeight = FontWeight.Bold) }
         }
+    }
+}
+
+/** Paid game an add-on needs, with its price in the store country of each account. Opens the store; never buys. */
+@Composable
+fun PaidBase(g: FreeGame, countries: List<String>, onOpen: () -> Unit) {
+    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(Palette.Warn.copy(alpha = .1f)).clickable(onClick = onOpen).padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
+        GameImage(g.copy(imageUrl = g.baseImage), Modifier.width(92.dp).aspectRatio(2.14f).clip(RoundedCornerShape(10.dp)))
+        Spacer(Modifier.width(12.dp))
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(stringResource(R.string.needs_game), style = MaterialTheme.typography.labelMedium, color = Palette.Warn)
+            Text(g.baseTitle ?: "", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            countries.mapNotNull { c -> g.basePrices[c]?.let { c to it } }.forEach { (c, price) ->
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(flagOf(c) + "  " + price, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                    g.baseDiscounts[c]?.let { Spacer(Modifier.width(8.dp)); Pill("-$it%", Palette.Accent) }
+                }
+            }
+        }
+        Icon(Icons.AutoMirrored.Filled.OpenInNew, stringResource(R.string.open), tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(18.dp))
     }
 }
 

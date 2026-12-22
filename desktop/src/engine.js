@@ -24,6 +24,28 @@ function openWindow(account, { show = false, title } = {}) {
 const load = (w, url, ms = 30000) => Promise.race([w.loadURL(url).then(() => true, e => e.code === 'ERR_ABORTED'), sleep(ms).then(() => true)]);
 const run = (w, js) => Promise.race([w.webContents.executeJavaScript(js).then(v => v == null ? '' : String(v), () => ''), sleep(10000).then(() => '')]);
 
+/** Renews a store's expired short-lived pass, as its own site does, so the user is not signed out by mistake. */
+async function restoreSession(w, account) {
+  const s = account.store, ses = w.webContents.session;
+  if (s === 'STEAM') {
+    if (!(await ses.cookies.get({ url: 'https://login.steampowered.com' })).some(c => c.name === 'steamRefresh_steam')) return false;
+    await load(w, 'https://login.steampowered.com/jwt/refresh?redir=https%3A%2F%2Fstore.steampowered.com%2Faccount%2F');
+  } else if (s === 'EPIC') await load(w, 'https://www.epicgames.com/id/login?redirectUrl=https%3A%2F%2Fwww.epicgames.com%2Faccount%2Fpersonal');
+  else return false;
+  for (let i = 0; i < 8; i++) { await sleep(1000); if (w.isDestroyed()) return false; const u = w.webContents.getURL(); if (u.startsWith(new URL(STORES[s].account).origin) && !isLoginUrl(s, u)) return true; }
+  return false;
+}
+
+/** Desktop windows forget "session" cookies on quit; keep the store sign-ins the user made in this app. */
+async function keepSession(account) {
+  const ck = session.fromPartition(partition(account)).cookies, expirationDate = Date.now() / 1000 + 180 * 86400;
+  for (const c of await ck.get({ session: true })) {
+    const host = c.domain.replace(/^\./, ''); if (!/(^|\.)(epicgames\.com|steampowered\.com|steamcommunity\.com|gog\.com)$/.test(host)) continue;
+    await ck.set({ url: `https://${host}${c.path}`, name: c.name, value: c.value, path: c.path, secure: c.secure, httpOnly: c.httpOnly, sameSite: c.sameSite, expirationDate, ...(c.hostOnly ? {} : { domain: c.domain }) }).catch(() => {});
+  }
+  await ck.flushStore().catch(() => {});
+}
+
 function scriptFor(state, game) {
   const adult = isAdult(state.settings), dob = (state.settings.birthDate || '').replace(/[^\d-]/g, '');
   const pre = (s, x) => s.replace('(function(){', '(function(){' + x);
@@ -61,13 +83,18 @@ async function claim(w, state, account, game, ctx) {
   ctx.onProgress('LOAD');
   await load(w, startUrl(state, game));
   const js = scriptFor(state, game), tokens = [];
-  let deadline = Date.now() + 75000, lastActive = Date.now(), lastClick = 0, clicks = 0, verified = false, reloaded = false, err = '';
+  let deadline = Date.now() + 75000, lastActive = Date.now(), lastClick = 0, clicks = 0, verified = false, reloaded = false, renewed = false, err = '';
   while (Date.now() < deadline) {
     await sleep(game.store === 'STEAM' ? 700 : 1000);
     if (w.isDestroyed() || ctx.stopped()) return { status: 'NEEDS_USER', detail: 'closed' };
     let tok = await run(w, js) || 'WAIT';
     if (tok.startsWith('ERR:')) { err = tok; tok = 'WAIT'; }
     if (game.store === 'EPIC' && !w.isDestroyed()) { const f = await frameToken(w); if (f && (tok === 'WAIT' || tok === 'CLICKED' || f === 'DONE')) tok = f === 'ORDERED' ? 'PROCESSING' : f; }
+    if (tok === 'LOGIN' && !renewed) {
+      renewed = true; ctx.onProgress('LOAD');
+      const ok = await restoreSession(w, account); await load(w, startUrl(state, game));
+      if (ok) { deadline = Math.max(deadline, Date.now() + 75000); continue; }
+    }
     tokens.push(tok); ctx.onProgress(tok);
     const now = Date.now();
     if (tok === 'REGION') return { status: 'FAILED', detail: 'region' };
@@ -125,7 +152,8 @@ async function checkAccount(account) {
   try {
     if (!await load(w, store.account)) return account; // offline: keep what we knew
     await sleep(2500);
-    if (isLoginUrl(account.store, w.webContents.getURL())) return { ...account, connected: false };
+    if (isLoginUrl(account.store, w.webContents.getURL()) && !await restoreSession(w, account)) return { ...account, connected: false, checkedAt: Date.now() };
+    await keepSession(account);
     const name = (await run(w, S.NAME_SCRIPT)).replace(/\s+/g, ' ').trim().slice(0, 40), avatar = await run(w, guarded(S.AVATAR_SCRIPT));
     let country = await run(w, guarded(S.COUNTRY_SCRIPT));
     if (!/^[A-Z]{2}$/.test(country)) {
@@ -137,4 +165,4 @@ async function checkAccount(account) {
 }
 
 const signOut = account => session.fromPartition(partition(account)).clearStorageData();
-module.exports = { ATTENTION, openWindow, load, claimWithBase, checkOwned, steamOwned, checkAccount, signOut, scriptFor };
+module.exports = { ATTENTION, openWindow, load, claimWithBase, checkOwned, steamOwned, checkAccount, restoreSession, keepSession, signOut, scriptFor };

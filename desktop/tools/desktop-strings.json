@@ -124,5 +124,26 @@
   "Conecte uma conta para resgatar",
   "Connecte un compte pour réclamer",
   "受け取るにはアカウントを接続"
+ ],
+ "up_auto": [
+  "Actualizar automáticamente",
+  "Update automatically",
+  "Atualizar automaticamente",
+  "Mettre à jour automatiquement",
+  "自動で更新"
+ ],
+ "up_auto_sub": [
+  "Se instala sola cuando cierras la ventana",
+  "It installs by itself when you close the window",
+  "Instala sozinha quando você fecha a janela",
+  "S'installe toute seule quand tu fermes la fenêtre",
+  "ウィンドウを閉じている間に自動でインストールします"
+ ],
+ "setup_notif_d": [
+  "Para saber qué reclamó o si te necesita",
+  "To know what it claimed or if it needs you",
+  "Para saber o que resgatou ou se precisa de você",
+  "Pour savoir ce qu'elle a réclamé ou si elle a besoin de toi",
+  "受け取り結果や確認が必要な時に通知します"
  ]
 }

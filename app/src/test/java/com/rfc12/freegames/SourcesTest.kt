@@ -160,9 +160,10 @@ class ClaimLogicTest {
     @Test fun steamAddOnDetails() {
         val g = Sources.parseSteam("""{"results_html":"<a href=\"https://store.steampowered.com/app/3896600/X/\" class=\"search_result_row\"><span class=\"title\">Legacy Costumes</span><div data-discount=\"100\"></div></a>"}""").single()
         val d = Sources.parseSteamDetails("""{"3896600":{"success":true,"data":{"type":"dlc","name":"X","is_free":true,"header_image":"https://i/h.jpg","fullgame":{"appid":"2738170","name":"Edge of Memories"},"price_overview":{"discount_percent":100}}}}""", "3896600")!!
-        val paid = Sources.parseSteamDetails("""{"2738170":{"success":true,"data":{"type":"game","is_free":false,"price_overview":{"discount_percent":0}}}}""", "2738170")!!
+        val paid = Sources.parseSteamDetails("""{"2738170":{"success":true,"data":{"type":"game","is_free":false,"header_image":"https://i/b.jpg","price_overview":{"discount_percent":20,"final_formatted":"COL$ 83.999"}}}}""", "2738170")!!
         val e = Sources.enrich(g, d, paid)
         assertTrue(e.isDlc); assertEquals("2738170", e.baseId); assertEquals("Edge of Memories", e.baseTitle); assertEquals(false, e.baseFree)
+        assertEquals("COL$ 83.999", paid.price); assertEquals(20, paid.discount); assertEquals("https://i/b.jpg", e.baseImage)
         assertEquals(true, Sources.enrich(g, d, paid.copy(isFree = true)).baseFree)
         assertEquals(null, Sources.parseSteamDetails("""{"1":{"success":false}}""", "1"))
         val js = ClaimEngine.scriptFor(Store.STEAM, game = e.copy(baseFree = true))

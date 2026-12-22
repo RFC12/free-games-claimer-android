@@ -132,7 +132,7 @@ object Sources {
     }
 
     /** One app from Steam's public details: real type, better image and, for add-ons, their base game. */
-    data class SteamDetails(val type: String, val isFree: Boolean, val image: String?, val baseId: String?, val baseTitle: String?)
+    data class SteamDetails(val type: String, val isFree: Boolean, val image: String?, val baseId: String?, val baseTitle: String?, val price: String? = null, val discount: Int = 0)
 
     fun parseSteamDetails(body: String, appId: String): SteamDetails? {
         val app = runCatching { json.parseToJsonElement(body).jsonObject }.getOrNull()?.get(appId).obj() ?: return null
@@ -143,6 +143,8 @@ object Sources {
             isFree = d["is_free"].str() == "true" || d.path("price_overview", "discount_percent").str() == "100",
             image = d["header_image"].str(),
             baseId = full?.get("appid").str(), baseTitle = full?.get("name").str(),
+            price = d.path("price_overview", "final_formatted").str()?.takeIf { it.isNotBlank() },
+            discount = d.path("price_overview", "discount_percent").str()?.toIntOrNull() ?: 0,
         )
     }
 
@@ -152,7 +154,7 @@ object Sources {
         imageUrl = d.image ?: g.imageUrl,
         baseId = d.baseId, baseTitle = d.baseTitle,
         baseUrl = d.baseId?.let { "https://store.steampowered.com/app/$it/" },
-        baseFree = base?.isFree,
+        baseFree = base?.isFree, baseImage = base?.image,
     )
 
     /** Same offer seen from several countries: one entry with all of them. */
@@ -225,8 +227,14 @@ object Sources {
         if (!g.key.startsWith("STEAM:app:")) return g
         val id = g.key.removePrefix("STEAM:app:")
         val cc = g.countries.firstOrNull()?.lowercase() ?: "us"
-        fun details(app: String) = get(STEAM_DETAILS_URL.format(app, cc, steamLang))?.let { parseSteamDetails(it, app) }
+        fun details(app: String, country: String = cc) = get(STEAM_DETAILS_URL.format(app, country.lowercase(), steamLang))?.let { parseSteamDetails(it, app) }
         val d = details(id) ?: return g
-        return enrich(g, d, d.baseId?.let(::details))
+        val base = d.baseId?.let { details(it) }
+        val e = enrich(g, d, base)
+        if (base == null || base.isFree) return e
+        // Paid game: its price in the country of each account.
+        val first = g.countries.firstOrNull()
+        val per = g.countries.mapNotNull { c -> (if (c == first) base else details(d.baseId, c))?.let { c to it } }
+        return e.copy(basePrices = per.mapNotNull { (c, x) -> x.price?.let { c to it } }.toMap(), baseDiscounts = per.filter { it.second.discount > 0 }.associate { it.first to it.second.discount })
     }
 }

@@ -1,7 +1,7 @@
 'use strict';
 const { app, BrowserWindow, Tray, Menu, Notification, ipcMain, nativeImage, shell, powerMonitor } = require('electron');
 const fs = require('node:fs'), path = require('node:path'), crypto = require('node:crypto');
-const M = require('./model'), { fetchAll } = require('./sources'), E = require('./engine');
+const M = require('./model'), { fetchAll, detectCountry } = require('./sources'), E = require('./engine');
 const TEXT = require('../ui/strings.json');
 
 const SMOKE = process.argv.includes('--smoke'), HIDDEN = process.argv.includes('--hidden');
@@ -46,6 +46,7 @@ async function refresh() {
   if (busy.refresh) return [];
   busy.refresh = true; save();
   try {
+    if (state.settings.countryAuto) { const c = await detectCountry(); if (c) state.settings.country = c; }
     const r = await fetchAll(state, M.countries(state)), kept = state.games.filter(g => r.failed.includes(g.store));
     state.games = [...r.games, ...kept]; state.lastErrors = r.failed;
     if (r.games.length || !r.failed.length) state.lastCheck = Date.now();
@@ -69,6 +70,7 @@ async function syncLibraries() {
         const quick = a.store === 'STEAM' ? await E.steamOwned(w, mine) : null;
         for (const g of mine) {
           const r = quick && !g.key.startsWith('STEAM:bundle') ? (quick.has(g.key) ? 'OWNED' : 'NOT_OWNED') : await E.checkOwned(w, state, g);
+          if (r === 'LOGIN' && await E.restoreSession(w, a)) continue;
           if (r === 'LOGIN') { editAccount(a.id, { connected: false }); break; }
           if (r === 'OWNED' && !M.isDone(state, a, g)) record(a, g, 'CLAIMED', 'library');
           if (['NOT_OWNED', 'PAID'].includes(r) && M.isDone(state, a, g)) { delete state.records[M.recordKey(a, g)]; save(); }
@@ -115,26 +117,47 @@ async function claimAll(jobs, { background = false } = {}) {
   return { claimed, need };
 }
 
+/** Accounts shown as signed out: most only need their pass renewed, so try that before asking the user. */
+async function reconnect() {
+  for (const a of state.accounts.filter(x => !x.connected && Date.now() - (x.checkedAt || 0) > 30 * 60e3)) editAccount(a.id, { ...await E.checkAccount(a).catch(() => ({})), checkedAt: Date.now() });
+}
+
+/** Every minute: keeps region, sessions and games up to date and claims at once whatever is pending. */
+let ticking = false;
+async function tick() {
+  if (ticking || running || claimUi || loginWin) return;
+  ticking = true;
+  try {
+    const now = Date.now(), age = now - state.lastCheck, visible = win && !win.isDestroyed() && win.isVisible();
+    const changed = state.games.some(g => (g.endsAt && g.endsAt < now && now - g.endsAt < 864e5) || (g.upcoming && g.startsAt && g.startsAt + 60e3 < now));
+    if (M.due(state) || (visible && age > 10 * 60e3) || (age > 60e3 && (state.lastErrors.length || changed))) { await reconnect(); await background(true, true); }
+    else if (state.settings.autoClaim && M.pending(state, { auto: true }).length) await background(true, true);
+  } finally { ticking = false; }
+  smartInstall();
+}
+
 let running = false;
-async function background(force = false) {
+async function background(force = false, quiet = false) {
   if (running || claimUi || (!force && !M.due(state))) return;
   running = true;
   try {
-    const fresh = await refresh();
+    const fresh = Date.now() - state.lastCheck > 60e3 || !quiet ? await refresh() : [];
     if (state.lastErrors.length && !state.games.length) return; // offline: try again at the next tick
     let n = 0;
-    if (state.settings.autoClaim || force) {
-      const { claimed, need } = await claimAll(M.pending(state, { auto: !force }), { background: true }); n = claimed.length;
+    if (state.settings.autoClaim || !quiet) {
+      const { claimed, need } = await claimAll(M.pending(state, { auto: quiet }), { background: true }); n = claimed.length;
       if (claimed.length) notify(t('notif_claimed'), claimed.join(' · '));
       if (need.length) notify(t('notif_need_user'), need.join(' · '));
     }
-    if (fresh.length && !n) notify(plural('new_free_games', fresh.length), fresh.map(g => g.title).join(' · '));
+    if (fresh.length && !n && !(win && win.isFocused())) notify(plural('new_free_games', fresh.length), fresh.map(g => g.title).join(' · '));
     state.lastBackground = Date.now(); state.lastBackgroundClaimed = n; save();
   } finally { running = false; }
 }
 
 // ------------------------------------------------------------------ accounts
 let loginWin = null;
+/** A page of the store itself, past its sign-in screens (not a social-login or verification step). */
+const signedInPage = (store, u) => ({ EPIC: /^https:\/\/(www|store)\.epicgames\.com\/(?!id\/)/, STEAM: /^https:\/\/store\.steampowered\.com\/(?!login)/, GOG: /^https:\/\/www\.gog\.com\// })[store].test(u) && !M.isLoginUrl(store, u);
 async function login(store, id) {
   if (loginWin && !loginWin.isDestroyed()) { loginWin.focus(); return; }
   const old = state.accounts.find(a => a.id === id), a = old || { id: `${store.toLowerCase()}-${crypto.randomUUID().slice(0, 8)}`, store, name: '', avatar: '', country: '', countryManual: false, autoClaim: true, connected: false };
@@ -150,11 +173,12 @@ async function login(store, id) {
     state.accounts = state.accounts.some(x => x.id === a.id) ? state.accounts.map(x => x.id === a.id ? { ...x, ...r } : x) : [...state.accounts, r];
     save(); send('toast', t('login_ok') + (r.name ? ': ' + r.name : ''));
     if (!w.isDestroyed() && !old?.connected) w.close();
-    await refresh(); syncLibraries();
+    await refresh(); await syncLibraries(); tick();
   };
-  const moved = () => { clearTimeout(debounce); if (!w.isDestroyed() && !old?.connected && !M.isLoginUrl(store, w.webContents.getURL())) debounce = setTimeout(check, 2500); };
+  const moved = () => { clearTimeout(debounce); if (!w.isDestroyed() && !old?.connected && signedInPage(store, w.webContents.getURL())) debounce = setTimeout(check, 2500); };
   w.webContents.on('did-navigate', moved); w.webContents.on('did-navigate-in-page', moved);
-  w.on('closed', async () => { clearTimeout(debounce); loginWin = null; if (!done) { await check(); if (!done) send('toast', t('login_no')); } });
+  const poll = store === 'GOG' ? setInterval(() => { if (!w.isDestroyed()) w.webContents.executeJavaScript(`fetch('/userData.json',{credentials:'include'}).then(r=>r.json()).then(d=>!!d.isLoggedIn).catch(()=>false)`).then(ok => ok && !old?.connected && check(), () => {}); }, 3000) : 0;
+  w.on('closed', async () => { clearTimeout(debounce); clearInterval(poll); loginWin = null; if (!done) { await check(); if (!done) send('toast', t('login_no')); } });
   E.load(w, old?.connected ? M.STORES[store].account : M.STORES[store].login);
 }
 
@@ -205,6 +229,12 @@ function setupUpdates() {
 }
 const checkUpdates = () => updater ? updater.checkForUpdates().catch(() => {}) : setUpdate({ status: 'latest' });
 function installUpdate() { if (update.status !== 'ready') return; quitting = true; flush(); updater.quitAndInstall(true, true); }
+/** Installs by itself when nobody is looking and nothing is being claimed; comes back hidden in the tray. */
+const silent = process.platform === 'win32' || !!process.env.APPIMAGE; // a .deb asks for the password, so it waits for a click
+function smartInstall() {
+  if (update.status !== 'ready' || !silent || !state.settings.autoUpdate || claimUi || running || loginWin || (win && !win.isDestroyed() && win.isVisible())) return;
+  state.quietStart = true; installUpdate();
+}
 
 // ------------------------------------------------------------------ calls from the window
 const actions = {
@@ -218,6 +248,7 @@ const actions = {
   remove: async id => { const a = state.accounts.find(x => x.id === id); if (!a) return; await E.signOut(a); state.accounts = state.accounts.filter(x => x.id !== id); for (const k of Object.keys(state.records)) if (k.startsWith(id + '|')) delete state.records[k]; save(); },
   settings: x => {
     const d = M.defaults().settings, old = state.settings;
+    if ('country' in x) x = { ...x, countryAuto: false };
     for (const k of Object.keys(x)) if (k in d && typeof x[k] === typeof d[k]) state.settings = { ...state.settings, [k]: x[k] };
     save(); applyAutostart(); buildTraySafe();
     if (old.language !== state.settings.language || old.country !== state.settings.country || old.stores.join() !== state.settings.stores.join()) refresh();
@@ -225,6 +256,8 @@ const actions = {
   open: url => { if (/^https:\/\/([\w-]+\.)*(epicgames\.com|steampowered\.com|gog\.com|github\.com)\//.test(url)) shell.openExternal(url); },
   clearHistory: () => { state.history = []; save(); },
   checkUpdates: () => checkUpdates(), installUpdate: () => installUpdate(),
+  setupDone: () => { state.setupDone = true; save(); },
+  autoRegion: () => { state.settings = { ...state.settings, countryAuto: true }; refresh(); },
 };
 ipcMain.handle('call', (e, name, ...args) => { if (win && e.sender === win.webContents && Object.hasOwn(actions, name)) return actions[name](...args); });
 
@@ -233,6 +266,8 @@ app.on('second-instance', showWindow);
 app.on('activate', showWindow);
 app.on('window-all-closed', () => { /* stays in the tray */ });
 app.on('before-quit', () => { quitting = true; stop = true; flush(); });
+let kept = false;
+app.on('will-quit', e => { if (kept || SMOKE) return; kept = true; e.preventDefault(); Promise.race([Promise.all(state.accounts.map(E.keepSession)), new Promise(r => setTimeout(r, 2500))]).catch(() => {}).finally(() => app.quit()); });
 app.whenReady().then(async () => {
   Menu.setApplicationMenu(null);
   loadState();
@@ -243,11 +278,11 @@ app.whenReady().then(async () => {
     console.log(ok ? 'SMOKE OK' : 'SMOKE FAILED'); app.exit(ok ? 0 : 1); return;
   }
   buildTraySafe(); applyAutostart(); setupUpdates();
-  if (!HIDDEN) showWindow();
+  const quiet = HIDDEN || state.quietStart; state.quietStart = false;
+  if (!quiet) showWindow();
   checkUpdates();
-  if (Date.now() - state.lastCheck > 30 * 60e3) refresh().then(syncLibraries);
-  setTimeout(() => background(), 60e3);
-  setInterval(() => background(), 60e3);        // cheap check: only works when a run is due
-  setInterval(checkUpdates, 6 * M.HOUR);
-  powerMonitor.on('resume', () => setTimeout(() => background(), 20e3));
+  setTimeout(tick, quiet ? 30e3 : 1500);
+  setInterval(tick, 60e3);
+  setInterval(() => { if (['idle', 'latest', 'error'].includes(update.status)) checkUpdates(); }, 10 * 60e3);
+  powerMonitor.on('resume', () => setTimeout(tick, 20e3));
 });

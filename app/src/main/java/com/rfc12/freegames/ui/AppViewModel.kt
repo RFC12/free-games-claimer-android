@@ -1,6 +1,9 @@
 package com.rfc12.freegames.ui
 
 import android.app.Application
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.rfc12.freegames.BuildConfig
@@ -29,7 +32,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     private var autoSynced = false
     /** True once the saved state has been read (before that the defaults would look like missing settings). */
     val loaded = MutableStateFlow(false)
-    var setupSnoozed by androidx.compose.runtime.mutableStateOf(false)
+    var setupSnoozed by mutableStateOf(false)
     private var lastUpdateCheck = 0L
 
     /**

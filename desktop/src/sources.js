@@ -54,9 +54,9 @@ function parseSteam(body) {
 
 function parseSteamDetails(body, id) {
   const d = parse(body)?.[id]?.data; if (!d) return null;
-  return { type: d.type || '', isFree: d.is_free === true || d.price_overview?.discount_percent === 100, image: d.header_image || null, baseId: d.fullgame?.appid ? String(d.fullgame.appid) : null, baseTitle: d.fullgame?.name || null };
+  return { type: d.type || '', isFree: d.is_free === true || d.price_overview?.discount_percent === 100, image: d.header_image || null, baseId: d.fullgame?.appid ? String(d.fullgame.appid) : null, baseTitle: d.fullgame?.name || null, price: d.price_overview?.final_formatted || null, discount: d.price_overview?.discount_percent || 0 };
 }
-const enrich = (g, d, base) => ({ ...g, isDlc: d.type ? d.type !== 'game' : g.isDlc, image: d.image || g.image, baseId: d.baseId, baseTitle: d.baseTitle, baseUrl: d.baseId && `https://store.steampowered.com/app/${d.baseId}/`, baseFree: base ? base.isFree : null });
+const enrich = (g, d, base) => ({ ...g, isDlc: d.type ? d.type !== 'game' : g.isDlc, image: d.image || g.image, baseId: d.baseId, baseTitle: d.baseTitle, baseUrl: d.baseId && `https://store.steampowered.com/app/${d.baseId}/`, baseFree: base ? base.isFree : null, baseImage: base?.image || null });
 
 function parseGog(body) {
   return (parse(body)?.products || []).flatMap(o => {
@@ -67,6 +67,11 @@ function parseGog(body) {
 }
 
 const merge = games => { const m = new Map(); for (const g of games) { const x = m.get(g.key); if (x) x.countries = [...new Set([...x.countries, ...g.countries])]; else m.set(g.key, { ...g }); } return [...m.values()]; };
+
+/** Country of the connection, as Steam's own page reports it (no other service involved). */
+async function detectCountry(fetcher = fetch) {
+  try { const r = await fetcher('https://store.steampowered.com/about/', { signal: AbortSignal.timeout(8000) }); return r.headers.getSetCookie().map(c => /^steamCountry=([A-Z]{2})(?![A-Za-z])/.exec(c)?.[1]).find(Boolean) || null; } catch { return null; }
+}
 
 async function fetchAll(state, byStore, fetcher = fetch) {
   const l = lang(state), games = [], failed = [];
@@ -81,12 +86,17 @@ async function fetchAll(state, byStore, fetcher = fetch) {
     if (!found) continue;
     for (let g of merge(found)) {
       if (g.key.startsWith('STEAM:app:')) {
-        const cc = g.countries[0].toLowerCase(), det = async id => { const b = await get(`https://store.steampowered.com/api/appdetails?appids=${id}&cc=${cc}&l=${l.steam}&filters=basic,price_overview`); return b && parseSteamDetails(b, id); };
-        const d = await det(g.key.split(':')[2]); if (d) g = enrich(g, d, d.baseId ? await det(d.baseId) : null);
+        const cc = g.countries[0].toLowerCase(), det = async (id, c = cc) => { const b = await get(`https://store.steampowered.com/api/appdetails?appids=${id}&cc=${c.toLowerCase()}&l=${l.steam}&filters=basic,price_overview`); return b && parseSteamDetails(b, id); };
+        const d = await det(g.key.split(':')[2]); const base = d?.baseId ? await det(d.baseId) : null;
+        if (d) g = enrich(g, d, base);
+        if (base && !base.isFree) { // paid game: its price in the country of each account
+          g.basePrices = {}; g.baseDiscounts = {};
+          for (const [i, c] of g.countries.entries()) { const x = i ? await det(d.baseId, c) : base; if (x?.price) g.basePrices[c] = x.price; if (x?.discount) g.baseDiscounts[c] = x.discount; }
+        }
       }
       games.push(g);
     }
   }
   return { games, failed };
 }
-module.exports = { parseEpic, parseSteam, parseSteamDetails, enrich, parseGog, merge, titleFromSlug, fetchAll };
+module.exports = { parseEpic, parseSteam, parseSteamDetails, enrich, parseGog, merge, titleFromSlug, detectCountry, fetchAll };

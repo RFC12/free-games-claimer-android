@@ -201,6 +201,8 @@
     <string name="setup_on">Turn on</string>
     <string name="setup_later">Later</string>
     <string name="setup_never">Don\'t show again</string>
+    <string name="needs_game">You need this game</string>
+    <string name="nothing_added">Nothing new in your library</string>
     <plurals name="new_free_games">
         <item quantity="one">%1$d new free game</item>
         <item quantity="other">%1$d new free games</item>

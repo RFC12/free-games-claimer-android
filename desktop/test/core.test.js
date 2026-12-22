@@ -8,7 +8,8 @@ test('steam keeps only 100 % discounts', () => {
   A.deepEqual(X.parseSteam('{bad'), []);
 });
 test('add-ons know their base game', () => {
-  const d = X.parseSteamDetails('{"9":{"data":{"type":"dlc","is_free":true,"fullgame":{"appid":"50","name":"Base"}}}}', '9');
+  const d = X.parseSteamDetails('{"9":{"data":{"price_overview":{"final_formatted":"COL$ 1","discount_percent":100},"type":"dlc","is_free":true,"fullgame":{"appid":"50","name":"Base"}}}}', '9');
+  A.deepEqual([d.price, d.discount], ['COL$ 1', 100]);
   const g = X.enrich({ key: 'STEAM:app:9' }, d, { isFree: false });
   A.deepEqual([g.isDlc, g.baseId, g.baseTitle, g.baseFree], [true, '50', 'Base', false]);
   const promo = { promotionalOffers: [{ promotionalOffers: [{ startDate: '2026-12-10T16:00:00Z', endDate: '2026-12-17T16:00:00Z', discountSetting: { discountPercentage: 0 } }] }], upcomingPromotionalOffers: [] };
@@ -42,4 +43,8 @@ test('generated files cover every language', () => {
   const t = require('../ui/strings.json'), k = Object.keys(t.en).sort();
   for (const l of M.LANGS) A.deepEqual(Object.keys(t[l.code]).filter(x => x !== 'app_name').sort(), k.filter(x => x !== 'app_name'));
   A.ok(require('../src/scripts.json').STEAM_SCRIPT.includes('/freelicense/'));
+});
+test('region comes from the store answer', async () => {
+  A.equal(await X.detectCountry(async () => new Response('', { headers: [['set-cookie', 'steamCountry=CO%7Cae11; path=/']] })), 'CO');
+  A.equal(await X.detectCountry(async () => { throw new Error('offline'); }), null);
 });

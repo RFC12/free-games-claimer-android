@@ -200,6 +200,8 @@
     <string name="setup_on">オン</string>
     <string name="setup_later">後で</string>
     <string name="setup_never">今後表示しない</string>
+    <string name="needs_game">このゲームが必要です</string>
+    <string name="nothing_added">ライブラリに追加はありません</string>
     <plurals name="new_free_games">
         <item quantity="other">新しい無料ゲーム%1$d件</item>
     </plurals>

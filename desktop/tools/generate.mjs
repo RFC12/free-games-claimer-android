@@ -28,6 +28,9 @@ for (const [lang, dir] of Object.entries({ es: 'values-es', en: 'values', pt: 'v
 writeFileSync(join(root, 'ui/strings.json'), JSON.stringify(out));
 writeFileSync(join(root, 'ui/strings.demo.js'), 'window.TEXTS=' + JSON.stringify(out));
 
+// The demo page is the real one plus invented data.
+writeFileSync(join(root, 'ui/demo.html'), readFileSync(join(root, 'ui/index.html'), 'utf8').replace('<script src="app.js">', '<script src="strings.demo.js"></script><script src="demo.js"></script><script src="app.js">'));
+
 // Windows has no flag emoji, so flags are pictures (flag-icons, MIT).
 mkdirSync(join(root, 'ui/flags'), { recursive: true });
 const { COUNTRIES, LANGS } = await import('../src/model.js').then(m => m.default ?? m);
