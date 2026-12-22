@@ -111,7 +111,7 @@ class ClaimLogicTest {
     }
 
     @Test fun migratesSingleAccountFromV01() {
-        val old = State(accounts = mapOf(Store.EPIC to Account(Store.EPIC, connected = true, displayName = "Roger")),
+        val old = State(accounts = mapOf(Store.EPIC to Account(Store.EPIC, connected = true, displayName = "Luna")),
             records = mapOf("EPIC:x" to ClaimRecord("EPIC:x", "X", Store.EPIC, ClaimStatus.CLAIMED, 0)))
         val m = Repo.migrate(old)
         assertEquals(1, m.accountList.size)

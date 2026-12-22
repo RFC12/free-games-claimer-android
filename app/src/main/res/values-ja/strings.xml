@@ -91,7 +91,7 @@
     <string name="wipe">すべて削除してログアウト</string>
     <string name="wipe_body">すべてのセッションをログアウトし、履歴と設定を削除します。</string>
     <string name="about">このアプリについて</string>
-    <string name="about_body">PC版の原案：vogler（free-games-claimer）\nAndroid版：Roger Florez Camargo（RFC12）\nAGPL-3.0のオープンソース。</string>
+    <string name="about_body">PC版の原案：vogler（free-games-claimer）\nAndroid版：RFC12（RFC12）\nAGPL-3.0のオープンソース。</string>
     <string name="channel_games">無料ゲーム</string>
     <string name="channel_work">バックグラウンド処理</string>
     <string name="claim_now">今すぐ受け取る</string>

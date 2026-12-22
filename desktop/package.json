@@ -4,7 +4,7 @@
   "version": "0.8.0",
   "description": "Finds and claims free games on Epic Games, Steam and GOG for all your accounts.",
   "homepage": "https://github.com/RFC12/free-games-claimer-android",
-  "author": { "name": "Roger Florez Camargo", "email": "RFC12@users.noreply.github.com" },
+  "author": { "name": "RFC12", "email": "RFC12@users.noreply.github.com" },
   "license": "AGPL-3.0-only",
   "private": true,
   "main": "src/main.js",

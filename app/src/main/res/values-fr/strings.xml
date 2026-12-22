@@ -91,7 +91,7 @@
     <string name="wipe">Tout effacer et se déconnecter</string>
     <string name="wipe_body">Toutes les sessions seront fermées et l\'historique et les réglages de l\'app effacés.</string>
     <string name="about">À propos</string>
-    <string name="about_body">Idée originale sur PC : vogler, free-games-claimer.\nVersion Android : Roger Florez Camargo (RFC12).\nOpen source sous AGPL-3.0.</string>
+    <string name="about_body">Idée originale sur PC : vogler, free-games-claimer.\nVersion Android : RFC12.\nOpen source sous AGPL-3.0.</string>
     <string name="channel_games">Jeux gratuits</string>
     <string name="channel_work">Tâches en arrière-plan</string>
     <string name="claim_now">Récupérer</string>

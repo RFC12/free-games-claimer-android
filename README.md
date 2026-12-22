@@ -83,6 +83,6 @@ Android y escritorio comparten los scripts de las tiendas y las traducciones: al
 | | |
 |---|---|
 | 💡 **Idea original para PC** | [vogler](https://github.com/vogler) · [free-games-claimer](https://github.com/vogler/free-games-claimer) |
-| 📱 **Versión Android y escritorio** | [Roger Florez Camargo · RFC12](https://github.com/RFC12) |
+| 📱 **Versión Android y escritorio** | [RFC12](https://github.com/RFC12) |
 
 Banderas: [flag-icons](https://github.com/lipis/flag-icons) (MIT). Licencia [AGPL-3.0](LICENSE), como el proyecto original. Sin relación con Epic Games, Valve ni GOG.

@@ -92,7 +92,7 @@
     <string name="wipe">Erase everything and sign out</string>
     <string name="wipe_body">All sessions will be signed out and this app\'s history and settings erased.</string>
     <string name="about">About</string>
-    <string name="about_body">Original idea for PC: vogler, free-games-claimer.\nAndroid version: Roger Florez Camargo (RFC12).\nOpen source under AGPL-3.0.</string>
+    <string name="about_body">Original idea for PC: vogler, free-games-claimer.\nAndroid version: RFC12.\nOpen source under AGPL-3.0.</string>
     <string name="channel_games">Free games</string>
     <string name="channel_work">Background tasks</string>
     <string name="claim_now">Claim now</string>

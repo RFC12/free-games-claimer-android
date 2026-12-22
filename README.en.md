@@ -83,6 +83,6 @@ Android and desktop share the store scripts and translations: when building, the
 | | |
 |---|---|
 | 💡 **Original idea for PC** | [vogler](https://github.com/vogler) · [free-games-claimer](https://github.com/vogler/free-games-claimer) |
-| 📱 **Android and desktop version** | [Roger Florez Camargo · RFC12](https://github.com/RFC12) |
+| 📱 **Android and desktop version** | [RFC12](https://github.com/RFC12) |
 
 Flags: [flag-icons](https://github.com/lipis/flag-icons) (MIT). License [AGPL-3.0](LICENSE), like the original project. Not affiliated with Epic Games, Valve or GOG.
